@@ -17,7 +17,37 @@ use crate::message::Message;
 use crate::model::{Model, Page};
 use crate::view::{inspector, table};
 
+/// Phone: the list fills the page (the title is the app's large title); tapping a row opens its
+/// details as a page of their own, with Back
+fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
+    let sp = &theme.spacing;
+    if model.inspector_open {
+        let title = if model.active == Page::Services { "Service" } else { "Process" };
+        return column![
+            enzui_widgets::phone::enz_page_header(crate::i18n::display(title), Some(Message::CloseInspector), vec![]),
+            container(inspector::view(model, theme)).padding([0, 12]).width(Length::Fill).height(Length::Fill),
+        ]
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
+    }
+    let mut col = column![
+        row![iced::widget::Space::new().width(Length::Fill), filter_button(model)].padding([0, 12]).align_y(Alignment::Center),
+    ];
+    if model.active_list_fabricated() {
+        col = col.push(fallback_banner(model.active));
+    }
+    col = col.push(container(table::view(model, theme)).width(Length::Fill).height(Length::Fill));
+    if matches!(model.active, Page::Apps | Page::Processes) {
+        col = col.push(container(summary_bar(model, theme)).padding([0, 8]));
+    }
+    col.spacing(sp.sm()).padding(iced::Padding::ZERO.bottom(sp.sm())).width(Length::Fill).height(Length::Fill).into()
+}
+
 pub(crate) fn view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
+    if enzui_widgets::phone::is_phone() {
+        return phone_view(model, theme);
+    }
     let sp = &theme.spacing;
     let title = match model.active {
         Page::Apps => "Applications",

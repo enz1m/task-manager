@@ -218,6 +218,11 @@ fn classify_event(event: &iced::Event, status: iced::event::Status) -> Option<Me
             key: iced::keyboard::Key::Named(iced::keyboard::key::Named::F1),
             ..
         }) => Some(Message::OpenShortcuts),
+        iced::Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. })
+            if enzui_widgets::phone::is_phone() && enzui_widgets::phone::is_back_key(key, *modifiers) =>
+        {
+            Some(Message::PhoneBack)
+        }
         iced::Event::Keyboard(key_event) => {
             if status == iced::event::Status::Captured {
                 return None;

@@ -244,12 +244,53 @@ fn shell_composition<'a>(
     shell.into_element()
 }
 
+/// Phone layout: a large title, the resources as chips (the desktop sidebar), the page, and the
+/// three sections in a bottom navigation bar
+fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
+    use enzui_widgets::phone::{NavItem, enz_bottom_nav, enz_chip_bar, enz_header_button, enz_large_title, enz_phone_frame};
+    let titles = ["Performance", "Processes", "Services"];
+    let current = switcher_index(model.active);
+    let details = model.inspector_open && model.active.has_searchable_list();
+    let mut header = iced::widget::column![enz_large_title(
+        crate::i18n::display(titles[current]),
+        vec![enz_header_button("refresh-cw", Message::Refresh)],
+    )];
+    if model.active.has_sidebar() {
+        let chips = model
+            .sidebar_resources()
+            .into_iter()
+            .map(|r| {
+                let on = r.id == model.selected_resource_id;
+                (r.name.clone(), on, Message::SelectResource(r.id.clone()))
+            })
+            .collect();
+        header = header.push(enz_chip_bar(chips));
+    }
+    if model.active.has_searchable_list() && !details {
+        header = header.push(container(titlebar_search(model, theme)).padding([4, 16]).width(Length::Fill));
+    }
+    let content = enzui_widgets::responsive::enz_responsive(move |size| {
+        Element::from(container(super::collection::page(model, theme, size.width)).padding([0, 4]))
+    })
+    .into();
+    let pages = [Page::Performance, Page::Processes, Page::Services];
+    let icons = ["activity", "list-tree", "settings"];
+    let items = (0..3)
+        .map(|i| NavItem::new(icons[i], crate::i18n::display(titles[i]), current == i, Message::SelectPage(pages[i])))
+        .collect();
+    // a details page has its own header (with Back)
+    enz_phone_frame((!details).then(|| header.into()), content, Some(enz_bottom_nav(items)))
+}
+
 /// Compose app chrome and page content to fill the window.
 pub(crate) fn view<'a>(
     model: &'a Model,
     theme: &'a EnzTheme,
     nav: NavSplitState,
 ) -> Element<'a, Message> {
+    if enzui_widgets::phone::is_phone() {
+        return phone_view(model, theme);
+    }
     let shell = shell_composition(model, theme, nav);
     container(shell)
         .width(Length::Fill)

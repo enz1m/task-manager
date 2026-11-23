@@ -19,6 +19,8 @@ pub(crate) enum Message {
     RetryActionsClose(u64),
     Theme(Box<enzui_core::theme_file::integration::ThemeEvent>),
     SelectPage(Page),
+    /// Phone: the system back gesture (back to Performance from the other sections)
+    PhoneBack,
     #[cfg(feature = "center")]
     Center(enzui_agent::center::ConnectorEvent),
     SessionWake,
@@ -105,6 +107,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::RetryActionsClose(..) => "RetryActionsClose",
             Self::Theme(..) => "Theme",
             Self::SelectPage(..) => "SelectPage",
+            Self::PhoneBack => "PhoneBack",
             #[cfg(feature = "center")]
             Self::Center(..) => "Center",
             Self::SessionWake => "SessionWake",

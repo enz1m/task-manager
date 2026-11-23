@@ -70,6 +70,13 @@ impl App {
             Message::CollectionClose(id) => return self.request_close(id),
             #[cfg(feature = "center")]
             Message::Center(event) => return self.center_event(event),
+            Message::PhoneBack => {
+                if self.model.inspector_open && self.model.active != Page::Performance {
+                    self.model.inspector_open = false;
+                } else if self.model.active != Page::Performance {
+                    return self.update(Message::SelectPage(Page::Performance));
+                }
+            }
             Message::SelectPage(page) => {
                 self.model.titlebar_menu_open = false;
                 let changed = self.model.active != page || self.model.pending_page.is_some();
@@ -130,11 +137,17 @@ impl App {
             }
             Message::SelectProcess(target) => {
                 self.model.select_process(target);
+                if enzui_widgets::phone::is_phone() {
+                    self.model.inspector_open = true;
+                }
             }
             Message::ToggleAppGroup(name) => {
                 self.model.toggle_app_group(name);
             }
             Message::SelectService(name) => {
+                if enzui_widgets::phone::is_phone() {
+                    self.model.inspector_open = true;
+                }
                 self.model.selected_service = name;
                 self.model.menu.close();
                 self.model.rebuild_tables();

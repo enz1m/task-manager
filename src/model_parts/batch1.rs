@@ -46,7 +46,8 @@ impl Model {
             capture_process_selection: None,
             selected_process_start_time_ticks,
             selected_service,
-            inspector_open: true,
+            // phone: details are a page of their own, opened by tapping a row
+            inspector_open: !enzui_widgets::phone::is_phone(),
             query: String::new(),
             last_event: String::new(),
             toasts: ToastHost::new()
