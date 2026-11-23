@@ -138,9 +138,13 @@ impl CpuTemperatureReading {
             };
             if let Some(sensor) =
                 CpuTemperatureSensor::capture(CpuTemperatureSource::ThermalZone, &path, "temp")
-                && REVIEWED_CPU_ZONE_TYPES.contains(&sensor.chip_or_zone.as_str())
             {
-                candidates.push((Preference::PackageZone, index, 0, sensor));
+                if REVIEWED_CPU_ZONE_TYPES.contains(&sensor.chip_or_zone.as_str()) {
+                    candidates.push((Preference::PackageZone, index, 0, sensor));
+                } else if is_qualcomm_core_zone(&sensor.chip_or_zone) {
+                    // phones (Qualcomm): no package sensor, one zone per core
+                    candidates.push((Preference::Core, index, 0, sensor));
+                }
             }
         }
         for path in hwmon {
@@ -185,6 +189,17 @@ impl CpuTemperatureReading {
         });
         Self { measurement }
     }
+}
+
+/// Qualcomm's per-core CPU zones: `cpu-<cluster>-<core>-usr` (the `-step` twins are throttling
+/// steps, not sensors)
+fn is_qualcomm_core_zone(kind: &str) -> bool {
+    let Some(rest) = kind.strip_prefix("cpu-").and_then(|r| r.strip_suffix("-usr")) else {
+        return false;
+    };
+    let mut parts = rest.split('-');
+    matches!((parts.next(), parts.next(), parts.next()), (Some(a), Some(b), None)
+        if !a.is_empty() && !b.is_empty() && a.bytes().chain(b.bytes()).all(|c| c.is_ascii_digit()))
 }
 
 fn hwmon_preference(sensor: &CpuTemperatureSensor) -> Option<Preference> {
