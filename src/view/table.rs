@@ -13,7 +13,7 @@ use enzui_widgets::table_header_cell::{EnzTableHeaderCellAlign, enz_table_header
 use iced::widget::{column, container, row};
 use iced::{Alignment, Color, Element, Length};
 
-use crate::layout::{TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT};
+use crate::layout::{TABLE_HEADER_HEIGHT, table_row_height};
 use crate::message::Message;
 use crate::model::{MenuTarget, Model, Page, SortState};
 use crate::table::{Cell, Column, RowShape, StatusTone};
@@ -58,7 +58,7 @@ fn processes<'a>(model: &'a Model, theme: &EnzTheme, columns: Vec<f32>) -> Eleme
     let selected_start_time_ticks = model.selected_process_start_time_ticks;
     let row_selected = selected.clone();
 
-    let row_geometry = HeightModel::new(rows, TABLE_ROW_HEIGHT);
+    let row_geometry = HeightModel::new(rows, table_row_height());
     let column_geometry = VariableHeightModel::new(columns);
 
     let table = enz_table(
@@ -237,7 +237,7 @@ fn services<'a>(model: &'a Model, theme: &EnzTheme, columns: Vec<f32>) -> Elemen
     let selected = model.selected_service.clone();
     let row_selected = selected.clone();
 
-    let row_geometry = HeightModel::new(rows, TABLE_ROW_HEIGHT);
+    let row_geometry = HeightModel::new(rows, table_row_height());
     let column_geometry = VariableHeightModel::new(columns);
 
     let table = enz_table(

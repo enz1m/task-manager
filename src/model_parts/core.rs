@@ -101,5 +101,5 @@ pub(crate) const HISTORY_CAP: usize = HISTORY_LEN * 10;
 pub(crate) const MAX_SAMPLE_GAP: Duration = Duration::from_secs(5);
 
 pub(crate) fn max_table_scroll(rows: usize, body_height: f32) -> f32 {
-    ((rows as f32 * layout::TABLE_ROW_HEIGHT) - body_height.max(0.0)).max(0.0)
+    ((rows as f32 * layout::table_row_height()) - body_height.max(0.0)).max(0.0)
 }

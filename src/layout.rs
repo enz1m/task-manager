@@ -176,7 +176,12 @@ pub(crate) fn chart_height(
 }
 
 /// Process and service table row height, in logical px.
-pub(crate) const TABLE_ROW_HEIGHT: f32 = 28.0;
+pub(crate) const TABLE_ROW_HEIGHT_DESKTOP: f32 = 28.0;
+
+/// Table row height: a finger-sized row on a phone
+pub(crate) fn table_row_height() -> f32 {
+    if enzui_widgets::phone::is_phone() { 44.0 } else { TABLE_ROW_HEIGHT_DESKTOP }
+}
 
 /// Process and service table header height, in logical px.
 pub(crate) const TABLE_HEADER_HEIGHT: f32 = 30.0;
