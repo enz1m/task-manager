@@ -109,6 +109,10 @@ pub(crate) fn reading(value: &str) -> String {
         .and_then(|value| value.split_once(" bytes ("))
         && let Ok(count) = count.parse::<u64>()
     {
+        // a phone has no room for the exact count: "17.5 GiB"
+        if enzui_widgets::phone::is_phone() {
+            return reading(size);
+        }
         return message(
             "tm-byte-count",
             &[
