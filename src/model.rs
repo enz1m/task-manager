@@ -347,5 +347,6 @@ mod batch1;
 mod batch2;
 #[path = "model_parts/batch3.rs"]
 mod batch3;
+pub(crate) use batch3::{phone_has_services, phone_page};
 #[path = "model_parts/batch4.rs"]
 mod batch4;

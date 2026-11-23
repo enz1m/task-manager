@@ -2,8 +2,21 @@
 
 use super::*;
 
+/// On a phone without systemd (apps running in a chroot beside Android) there are no services to show:
+/// the Services page is left out and stands in as Processes
+pub(crate) fn phone_page(page: Page) -> Page {
+    if page == Page::Services && !phone_has_services() { Page::Processes } else { page }
+}
+
+/// Not a phone, or the system was booted with systemd (sd_booted's test)
+pub(crate) fn phone_has_services() -> bool {
+    static HAS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS.get_or_init(|| !enzui_widgets::phone::is_phone() || std::path::Path::new("/run/systemd/system").exists())
+}
+
 impl Model {
     pub(crate) fn select_page(&mut self, page: Page) {
+        let page = phone_page(page);
         self.pending_page = None;
         let prev = self.active;
         self.active = page;

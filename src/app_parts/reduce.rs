@@ -78,6 +78,7 @@ impl App {
                 }
             }
             Message::SelectPage(page) => {
+                let page = crate::model::phone_page(page);
                 self.model.titlebar_menu_open = false;
                 let changed = self.model.active != page || self.model.pending_page.is_some();
                 if changed {
