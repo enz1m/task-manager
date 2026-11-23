@@ -134,7 +134,18 @@ impl App {
                     self.request_collection(collection::SourceKind::Cadence);
                 }
                 self.nav.dismiss_overlay();
-                return Task::batch([self.prepare_device_facts_if_visible(), self.remember_page()]);
+                // phone: bring the chosen chip fully into view (the chip bar scrolls sideways)
+                let reveal = if enzui_widgets::phone::is_phone() {
+                    let resources = self.model.sidebar_resources();
+                    let labels: Vec<&str> = resources.iter().map(|r| r.name.as_str()).collect();
+                    match resources.iter().position(|r| r.id == self.model.selected_resource_id) {
+                        Some(i) => enzui_widgets::phone::reveal_chip(&labels, i),
+                        None => Task::none(),
+                    }
+                } else {
+                    Task::none()
+                };
+                return Task::batch([self.prepare_device_facts_if_visible(), self.remember_page(), reveal]);
             }
             Message::SelectProcess(target) => {
                 self.model.select_process(target);
