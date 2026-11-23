@@ -53,7 +53,13 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
             // and would churn the heading outline.
             Element::from(
                 enz_text(crate::i18n::display(res.value.clone()))
-                    .size(TextSize::Title1)
+                    // a figure is big; a status in words ("Unavailable") is not, or on a narrow
+                    // window it runs over the title
+                    .size(if res.value.chars().any(|c| c.is_ascii_digit()) {
+                        TextSize::Title1
+                    } else {
+                        TextSize::Title3
+                    })
                     .color(enzui_theme::Palette::brand_text_on(
                         palette.background,
                         accent,

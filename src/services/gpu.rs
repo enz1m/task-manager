@@ -326,7 +326,32 @@ impl GpuCollector {
             read("mem_info_vram_total").as_deref(),
             read("mem_info_vram_used").as_deref(),
         );
-        let temperature = temperature(device);
+        let mut temperature = temperature(device);
+        // Qualcomm phones (msm DRM): the Adreno's figures live in its kgsl device instead
+        let (mut name, mut busy, mut frequency) = (name, busy, frequency);
+        let kgsl = Path::new("/sys/class/kgsl/kgsl-3d0");
+        if kgsl.is_dir() {
+            let k = |f: &str| fs::read_to_string(kgsl.join(f)).ok();
+            if name == "Graphics adapter"
+                && let Some(model) = k("gpu_model").as_deref().and_then(adreno_name)
+            {
+                name = model;
+            }
+            if busy.is_none() {
+                busy = k("gpu_busy_percentage")
+                    .and_then(|t| GpuBusy::parse(t.trim().trim_end_matches('%').trim()));
+            }
+            if frequency.is_none() {
+                let mhz = |t: String| decimal(t.trim()).map(|hz| (hz / 1_000_000).to_string());
+                frequency = k("gpuclk")
+                    .and_then(mhz)
+                    .zip(k("max_gpuclk").and_then(mhz))
+                    .and_then(|(c, m)| FrequencyProxy::parse(&c, &m));
+            }
+            if temperature.is_none() {
+                temperature = k("temp").and_then(|t| GpuTemperature::parse(&t, "kgsl-3d0/temp".to_owned()));
+            }
+        }
         // Refuse telemetry if the class link or device inode changed during the read.
         if Adapter::at(root, adapter.card.clone())
             .ok()
@@ -382,6 +407,13 @@ impl GpuCollector {
 }
 
 // Prefer GT0 residency, retaining the older card power path as a fallback.
+/// "Adreno650v3" → "Qualcomm Adreno 650"
+fn adreno_name(model: &str) -> Option<String> {
+    let rest = model.trim().strip_prefix("Adreno")?;
+    let number: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    (!number.is_empty()).then(|| format!("Qualcomm Adreno {number}"))
+}
+
 fn rc6_residency_ms(card: &Path) -> Option<u64> {
     ["gt/gt0/rc6_residency_ms", "power/rc6_residency_ms"]
         .iter()

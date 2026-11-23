@@ -261,7 +261,10 @@ impl DiskIoCollector {
         captured_at: Instant,
         resolve_device: impl FnOnce(&str) -> Option<(u32, u32)>,
     ) -> DiskReading {
-        let Some(identity) = mountinfo.and_then(|text| root_identity(text, resolve_device)) else {
+        let Some(identity) = mountinfo
+            .and_then(|text| root_identity(text, resolve_device))
+            .or_else(chroot_root_identity)
+        else {
             self.previous = None;
             return DiskReading::default();
         };
@@ -338,6 +341,45 @@ fn root_identity(
         major_minor,
         device,
         filesystem,
+    })
+}
+
+/// A phone running apps in a chroot: "/" is a directory of Android's /data, so this
+/// mount namespace lists no "/" mount. The root's own device number still names the block device.
+fn chroot_root_identity() -> Option<DiskIdentity> {
+    use std::os::unix::fs::MetadataExt;
+    if !enzui_widgets::phone::is_phone() {
+        return None;
+    }
+    let dev = std::fs::metadata("/").ok()?.dev();
+    let major = (((dev >> 8) & 0xfff) | ((dev >> 32) & !0xfff)) as u32;
+    let minor = ((dev & 0xff) | ((dev >> 12) & !0xff)) as u32;
+    if major == 0 {
+        return None;
+    }
+    let sys = format!("/sys/dev/block/{major}:{minor}");
+    let read = |f: &str| std::fs::read_to_string(format!("{sys}/{f}")).ok().map(|t| t.trim().to_owned());
+    let kernel_name = read("uevent").and_then(|u| {
+        u.lines().find_map(|l| l.strip_prefix("DEVNAME=").map(str::to_owned))
+    });
+    // a device-mapper volume's own name ("userdata"), else the kernel's ("dm-40")
+    let device = read("dm/name")
+        .filter(|n| !n.is_empty())
+        .or_else(|| kernel_name.clone())
+        .unwrap_or_else(|| format!("{major}:{minor}"));
+    // the kernel lists a mounted f2fs / ext4 device under /sys/fs/<filesystem>/<device>
+    let filesystem = kernel_name
+        .and_then(|k| {
+            ["f2fs", "ext4", "btrfs", "xfs"]
+                .into_iter()
+                .find(|fs| std::path::Path::new(&format!("/sys/fs/{fs}/{k}")).exists())
+        })
+        .unwrap_or("");
+    Some(DiskIdentity {
+        mount_id: u64::from(major) << 32 | u64::from(minor),
+        major_minor: (major, minor),
+        device,
+        filesystem: if filesystem.is_empty() { "Unknown".to_owned() } else { filesystem.to_owned() },
     })
 }
 
