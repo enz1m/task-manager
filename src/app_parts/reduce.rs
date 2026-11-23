@@ -71,6 +71,15 @@ impl App {
             #[cfg(feature = "center")]
             Message::Center(event) => return self.center_event(event),
             Message::PhoneBack => {
+                // an open confirmation (End task, …) is cancelled first, as Escape / its Cancel
+                if self.model.pending_action.is_some() {
+                    let cancel = ConfirmDialogEvent::Resolved(enzui_core::modal::DismissCause::Escape);
+                    let generation = self.model.actions.confirmation.as_ref().map(|i| i.generation);
+                    return self.update(match generation {
+                        Some(g) => Message::ActionConfirmEvent(g, cancel),
+                        None => Message::ConfirmEvent(cancel),
+                    });
+                }
                 if self.model.inspector_open && self.model.active != Page::Performance {
                     self.model.inspector_open = false;
                 } else if self.model.active != Page::Performance {

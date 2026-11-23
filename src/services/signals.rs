@@ -164,7 +164,16 @@ impl PinnedProcess for LinuxPinnedProcess {
             .ok_or(SignalFailure::IdentityUnverifiable)?;
         match pid {
             -1 => Ok(true),
-            1.. => Ok(false),
+            1.. => {
+                // Kernels before ~5.12 (Android 4.19 backports of pidfd) keep the pid in fdinfo
+                // after exit. The pinned /proc/<pid> directory is the fallback: once its process
+                // is reaped, reads through it fail with ESRCH / ENOENT, even if the pid is reused.
+                let stat = std::fs::read(format!("/proc/self/fd/{}/stat", self.proc_directory.as_raw_fd()));
+                match stat {
+                    Err(e) if e.raw_os_error() == Some(3) || e.kind() == std::io::ErrorKind::NotFound => Ok(true),
+                    _ => Ok(false),
+                }
+            }
             _ => Err(SignalFailure::IdentityUnverifiable),
         }
     }
@@ -213,10 +222,31 @@ pub(crate) fn caller_may_act(pid: &str, user: &str, caller: &str) -> bool {
     if pid <= 1 || crate::host_processes::is_direct_pid(pid) {
         return false;
     }
-    if user == "root" || user == "systemd-resolve" {
+    // a phone running apps in a chroot: the process list also holds Android's own processes (surfaceflinger,
+    // system_server…, whatever user the chroot maps their uid to). Only a process of this
+    // chroot may ever be ended from here.
+    if enzui_widgets::phone::is_phone() && !in_our_chroot(pid) {
         return false;
     }
+    if user == "root" || user == "systemd-resolve" {
+        // on a phone, apps run as root inside a chroot, next to Android's own root
+        // processes. Root may end a process of this chroot (the same root directory as ours),
+        // never one of Android's.
+        return caller == "root" && enzui_widgets::phone::is_phone() && in_our_chroot(pid);
+    }
     caller == "root" || user == caller
+}
+
+/// `pid` runs with the same root directory as this process (same device and inode); any read
+/// failure (SELinux, a vanished process) counts as no
+fn in_our_chroot(pid: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let ours = std::fs::metadata("/");
+    let theirs = std::fs::metadata(format!("/proc/{pid}/root/"));
+    match (ours, theirs) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
 }
 
 // Cached command classification never substitutes for per-row PID and owner checks.

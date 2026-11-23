@@ -221,6 +221,12 @@ pub(crate) fn is_protected_process(comm: &str, command: &str) -> bool {
         "ksmserver",
         "kded",
         "kactivitymanagerd",
+        // phone session: the shell, its supervisor and phone services
+        "phone-shell",
+        "enzim-phoned",
+        "enzui-shell-supervisor",
+        "gvfsd",
+        "at-spi",
     ]
     .iter()
     .any(|needle| lower.contains(needle))
