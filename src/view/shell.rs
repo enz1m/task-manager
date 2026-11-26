@@ -276,7 +276,7 @@ fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message>
     let pages = [Page::Performance, Page::Processes, Page::Services];
     let icons = ["activity", "list-tree", "settings"];
     let sections = if crate::model::phone_has_services() { 3 } else { 2 };
-    let items = (0..sections)
+    let items: Vec<NavItem<Message>> = (0..sections)
         .map(|i| NavItem::new(icons[i], crate::i18n::display(titles[i]), current == i, Message::SelectPage(pages[i])))
         .collect();
     // the sections swipe sideways too (not a details page: Back leaves it)
