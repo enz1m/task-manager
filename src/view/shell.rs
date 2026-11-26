@@ -279,6 +279,9 @@ fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message>
     let items = (0..sections)
         .map(|i| NavItem::new(icons[i], crate::i18n::display(titles[i]), current == i, Message::SelectPage(pages[i])))
         .collect();
+    // the sections swipe sideways too (not a details page: Back leaves it)
+    let (prev, next) = if details { (None, None) } else { enzui_widgets::phone::nav_neighbours(&items) };
+    let content = enzui_widgets::phone::enz_swipe_pages(content, prev, next);
     // a details page has its own header (with Back)
     enz_phone_frame((!details).then(|| header.into()), content, Some(enz_bottom_nav(items)))
 }
