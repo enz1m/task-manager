@@ -269,7 +269,7 @@ fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message>
     if model.active.has_searchable_list() && !details {
         header = header.push(container(titlebar_search(model, theme)).padding([4, 16]).width(Length::Fill));
     }
-    let content = enzui_widgets::responsive::enz_responsive(move |size| {
+    let content: Element<'a, Message> = enzui_widgets::responsive::enz_responsive(move |size| {
         Element::from(container(super::collection::page(model, theme, size.width)).padding([0, 4]))
     })
     .into();
