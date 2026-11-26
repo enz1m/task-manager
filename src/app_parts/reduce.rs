@@ -101,6 +101,11 @@ impl App {
                     self.model.inspector_open = false;
                 } else if self.model.active != Page::Performance {
                     return self.update(Message::SelectPage(Page::Performance));
+                } else {
+                    // Nothing left to close: leave the app. The live charts redraw every second, so
+                    // the compositor's "no redraw = nothing to go back to" check never fired;
+                    // minimise, which a phone shell takes as going Home (as the Browser does).
+                    return iced::window::latest().and_then(|id| iced::window::minimize(id, true));
                 }
             }
             Message::SelectPage(page) => {
