@@ -247,7 +247,7 @@ fn shell_composition<'a>(
 /// Phone layout: a large title, the resources as chips (the desktop sidebar), the page, and the
 /// three sections in a bottom navigation bar
 fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
-    use enzui_widgets::phone::{NavItem, enz_bottom_nav, enz_chip_bar, enz_header_button, enz_large_title, enz_phone_frame};
+    use enzui_widgets::phone::{NavItem, enz_chip_bar, enz_header_button, enz_large_title, enz_phone_frame};
     let titles = ["Performance", "Processes", "Services"];
     let current = switcher_index(model.active);
     let details = model.inspector_open && model.active.has_searchable_list();
@@ -279,11 +279,11 @@ fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message>
     let items: Vec<NavItem<Message>> = (0..sections)
         .map(|i| NavItem::new(icons[i], crate::i18n::display(titles[i]), current == i, Message::SelectPage(pages[i])))
         .collect();
-    // the sections swipe sideways too (not a details page: Back leaves it)
-    let (prev, next) = if details { (None, None) } else { enzui_widgets::phone::nav_neighbours(&items) };
-    let content = enzui_widgets::phone::enz_swipe_pages(content, prev, next);
-    // a details page has its own header (with Back)
-    enz_phone_frame((!details).then(|| header.into()), content, Some(enz_bottom_nav(items)))
+    // a details page has its own header (with Back); the sections swipe; the bar is solid or
+    // floating as Settings says
+    // (the process table has its own viewport, so with a floating bar the page ends above it)
+    let body = enzui_widgets::phone::enz_nav_frame_above_bar(content, items);
+    enz_phone_frame((!details).then(|| header.into()), body, None)
 }
 
 /// Compose app chrome and page content to fill the window.
