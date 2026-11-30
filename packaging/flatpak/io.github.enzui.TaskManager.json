@@ -2,7 +2,7 @@
   "app-id": "io.github.enzui.TaskManager",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
-  "runtime-version": "26.08",
+  "runtime-version": "25.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
@@ -37,8 +37,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.4/task-manager-cargo-vendor-0.1.4.tar.xz",
-          "sha256": "5f3a49ae85d0dc0c11a87236300dd8e527bf0d52ff00b57849290534ca39addd",
+          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.5/task-manager-cargo-vendor-0.1.5.tar.xz",
+          "sha256": "2eff9e37c1a744d7963fd3eb2818e9004f4a35e5aab52072aff4cfcb2f8d5f61",
           "strip-components": 1
         },
         {
