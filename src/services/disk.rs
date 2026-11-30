@@ -376,6 +376,8 @@ fn chroot_root_identity() -> Option<DiskIdentity> {
         })
         .unwrap_or("");
     Some(DiskIdentity {
+        // the chroot's "/" (its statvfs is the Android data partition's)
+        mount_point: "/",
         mount_id: u64::from(major) << 32 | u64::from(minor),
         major_minor: (major, minor),
         device,
