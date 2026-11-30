@@ -7,6 +7,7 @@ pub(crate) mod logs;
 pub(crate) mod menu;
 pub(crate) mod page;
 pub(crate) mod performance;
+mod phone;
 pub(crate) mod shell;
 pub(crate) mod sidebar;
 pub(crate) mod table;

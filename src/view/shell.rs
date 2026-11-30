@@ -196,7 +196,7 @@ fn titlebar_content<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Me
     .into()
 }
 
-fn titlebar_search<'a>(model: &'a Model, theme: &EnzTheme) -> Element<'a, Message> {
+pub(super) fn titlebar_search<'a>(model: &'a Model, theme: &EnzTheme) -> Element<'a, Message> {
     enz_titlebar_search(&model.query, Message::SearchChanged)
         .presentation(SearchPresentation::AnchoredPopover)
         .radius(theme.radius.full)
@@ -244,48 +244,6 @@ fn shell_composition<'a>(
     shell.into_element()
 }
 
-/// Phone layout: a large title, the resources as chips (the desktop sidebar), the page, and the
-/// three sections in a bottom navigation bar
-fn phone_view<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
-    use enzui_widgets::phone::{NavItem, enz_chip_bar, enz_header_button, enz_large_title, enz_phone_frame};
-    let titles = ["Performance", "Processes", "Services"];
-    let current = switcher_index(model.active);
-    let details = model.inspector_open && model.active.has_searchable_list();
-    let mut header = iced::widget::column![enz_large_title(
-        crate::i18n::display(titles[current]),
-        vec![enz_header_button("refresh-cw", Message::Refresh)],
-    )];
-    if model.active.has_sidebar() {
-        let chips = model
-            .sidebar_resources()
-            .into_iter()
-            .map(|r| {
-                let on = r.id == model.selected_resource_id;
-                (r.name.clone(), on, Message::SelectResource(r.id.clone()))
-            })
-            .collect();
-        header = header.push(enz_chip_bar(chips));
-    }
-    if model.active.has_searchable_list() && !details {
-        header = header.push(container(titlebar_search(model, theme)).padding([4, 16]).width(Length::Fill));
-    }
-    let content: Element<'a, Message> = enzui_widgets::responsive::enz_responsive(move |size| {
-        Element::from(container(super::collection::page(model, theme, size.width)).padding([0, 4]))
-    })
-    .into();
-    let pages = [Page::Performance, Page::Processes, Page::Services];
-    let icons = ["activity", "list-tree", "settings"];
-    let sections = if crate::model::phone_has_services() { 3 } else { 2 };
-    let items: Vec<NavItem<Message>> = (0..sections)
-        .map(|i| NavItem::new(icons[i], crate::i18n::display(titles[i]), current == i, Message::SelectPage(pages[i])))
-        .collect();
-    // a details page has its own header (with Back); the sections swipe; the bar is solid or
-    // floating as Settings says
-    // (the process table has its own viewport, so with a floating bar the page ends above it)
-    let body = enzui_widgets::phone::enz_nav_frame_above_bar(content, items);
-    enz_phone_frame((!details).then(|| header.into()), body, None)
-}
-
 /// Compose app chrome and page content to fill the window.
 pub(crate) fn view<'a>(
     model: &'a Model,
@@ -293,7 +251,7 @@ pub(crate) fn view<'a>(
     nav: NavSplitState,
 ) -> Element<'a, Message> {
     if enzui_widgets::phone::is_phone() {
-        return phone_view(model, theme);
+        return super::phone::shell(model, theme);
     }
     let shell = shell_composition(model, theme, nav);
     container(shell)

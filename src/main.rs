@@ -172,6 +172,8 @@ mod center;
 mod close;
 #[path = "app_parts/confirm.rs"]
 mod confirm;
+#[path = "app_parts/phone.rs"]
+mod phone;
 #[path = "app_parts/poll.rs"]
 mod poll;
 #[path = "app_parts/reduce.rs"]
