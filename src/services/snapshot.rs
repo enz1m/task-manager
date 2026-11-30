@@ -503,7 +503,13 @@ pub(crate) fn collect_snapshot_with_data(
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
     let gpu = gpu_summary();
-    let cpu_count = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    // The system's online CPUs: available_parallelism counts only the ones this process may run
+    // on (a phone app sits in Android's top-app cpuset, which leaves a core out: "7" beside the
+    // topology's "8 logical processors")
+    let cpu_count = std::fs::read_to_string("/sys/devices/system/cpu/online")
+        .ok()
+        .and_then(|list| online_cpu_count(&list))
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, std::num::NonZero::get));
     let load_avg = fs::read_to_string("/proc/loadavg")
         .ok()
         .map(|text| {
@@ -565,4 +571,31 @@ pub(crate) fn collect_snapshot_with_data(
     .with_cpu_temperature(cpu_temperature);
     perf_log("collect_snapshot_with_data (UI thread)", start);
     snapshot
+}
+
+/// How many CPUs a kernel CPU list names ("0-7", "0,2-5"); None for an empty or unreadable list
+fn online_cpu_count(list: &str) -> Option<usize> {
+    let mut count = 0;
+    for part in list.trim().split(',').filter(|p| !p.is_empty()) {
+        count += match part.split_once('-') {
+            Some((a, b)) => b.trim().parse::<usize>().ok()?.checked_sub(a.trim().parse::<usize>().ok()?)? + 1,
+            None => {
+                part.trim().parse::<usize>().ok()?;
+                1
+            }
+        };
+    }
+    (count > 0).then_some(count)
+}
+
+#[cfg(test)]
+mod online_cpu_tests {
+    #[test]
+    fn counts_kernel_cpu_lists() {
+        assert_eq!(super::online_cpu_count("0-7\n"), Some(8));
+        assert_eq!(super::online_cpu_count("0,2-5"), Some(5));
+        assert_eq!(super::online_cpu_count("3"), Some(1));
+        assert_eq!(super::online_cpu_count(""), None);
+        assert_eq!(super::online_cpu_count("x"), None);
+    }
 }
