@@ -15,6 +15,8 @@ pub(crate) enum ProcessKind {
     App,
     Service,
     System,
+    /// An ordinary process started by the signed-in user.
+    User,
 }
 
 impl ProcessKind {
@@ -23,7 +25,20 @@ impl ProcessKind {
             Self::App => "App",
             Self::Service => "Service",
             Self::System => "System",
+            Self::User => "User",
         }
+    }
+}
+
+/// Reclassify a name-only `System` guess owned by the signed-in user.
+///
+/// Name heuristics cannot tell a user's `sleep` from a system daemon; the
+/// owning account can.
+pub(crate) fn kind_for_owner(kind: String, owner: &str, caller: &str) -> String {
+    if kind == ProcessKind::System.as_str() && !caller.is_empty() && owner == caller {
+        ProcessKind::User.as_str().to_owned()
+    } else {
+        kind
     }
 }
 

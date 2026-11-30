@@ -555,6 +555,7 @@ tm-system-activity-af94d7 = Systeemactiviteit
 tm-system-activity-d31160 = systeemactiviteit
 tm-system-data-bf58bd = systeemgegevens
 tm-system-process-04cdf7 = Systeemproces
+tm-user-process-3d7a52 = Gebruikersproces
 tm-system-ram-8a6999 = Systeem-RAM
 tm-system-summary-80b99f = Systeemoverzicht
 tm-system-summary-spec-f2a7f4 = specificatie van system_summary

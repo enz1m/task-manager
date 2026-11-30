@@ -98,38 +98,42 @@ fn process_inspector<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message
             .unwrap_or_else(|| "End/force kill unavailable for this process".to_owned())
     });
 
-    let actions = action_band(
-        vec![
-            enz_button(
-                crate::i18n::display("End"),
-                Message::RequestAction(PendingAction::EndProcess {
-                    pid: p.pid.clone(),
-                    start_time_ticks: p.start_time_ticks,
-                    kernel_uid: p.kernel_uid,
-                    name: p.name.clone(),
-                }),
-            )
-            .kind(ButtonKind::Secondary)
-            .id(iced::advanced::widget::Id::new("task-manager-process-end"))
-            .enabled(p.action_allowed),
-            enz_button(
-                crate::i18n::display("Force kill"),
-                Message::RequestAction(PendingAction::KillProcess {
-                    pid: p.pid.clone(),
-                    start_time_ticks: p.start_time_ticks,
-                    kernel_uid: p.kernel_uid,
-                    name: p.name.clone(),
-                }),
-            )
-            .kind(ButtonKind::Destructive)
-            .aria_label(crate::i18n::display("Force kill process"))
-            .id(iced::advanced::widget::Id::new("task-manager-process-kill"))
-            .enabled(p.action_allowed),
-        ],
-        sp,
-    );
+    // A protected row keeps only its explanation; disabled destructive buttons
+    // beside it read as an offer.
+    let actions = p.action_allowed.then(|| {
+        action_band(
+            vec![
+                enz_button(
+                    crate::i18n::display("End"),
+                    Message::RequestAction(PendingAction::EndProcess {
+                        pid: p.pid.clone(),
+                        start_time_ticks: p.start_time_ticks,
+                        kernel_uid: p.kernel_uid,
+                        name: p.name.clone(),
+                    }),
+                )
+                .kind(ButtonKind::Secondary)
+                .id(iced::advanced::widget::Id::new("task-manager-process-end"))
+                .enabled(p.action_allowed),
+                enz_button(
+                    crate::i18n::display("Force kill"),
+                    Message::RequestAction(PendingAction::KillProcess {
+                        pid: p.pid.clone(),
+                        start_time_ticks: p.start_time_ticks,
+                        kernel_uid: p.kernel_uid,
+                        name: p.name.clone(),
+                    }),
+                )
+                .kind(ButtonKind::Destructive)
+                .aria_label(crate::i18n::display("Force kill process"))
+                .id(iced::advanced::widget::Id::new("task-manager-process-kill"))
+                .enabled(p.action_allowed),
+            ],
+            sp,
+        )
+    });
 
-    inspector_panel(heading, body, Some(actions), note, model, theme)
+    inspector_panel(heading, body, actions, note, model, theme)
 }
 
 fn service_inspector<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message> {
@@ -474,6 +478,7 @@ fn kind_label(kind: &str) -> &str {
         "App" => "Application",
         "Service" => "Background service",
         "System" => "System process",
+        "User" => "User process",
         other => other,
     }
 }

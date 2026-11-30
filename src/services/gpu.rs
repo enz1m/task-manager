@@ -202,14 +202,16 @@ impl GpuReading {
         }
     }
 
-    /// Returns utilization when available, then current clock, then availability status.
+    /// Returns utilization when available, then current clock, then a dash.
+    ///
+    /// The headline shares a tile row with the adapter title, so availability
+    /// prose stays in the subtitle and the Utilization field.
     pub(crate) fn headline(&self) -> String {
-        if self.busy.is_none()
-            && let Some(proxy) = self.frequency
-        {
-            return proxy.clock();
+        match (self.busy, self.frequency) {
+            (Some(_), _) => self.utilization_text(),
+            (None, Some(proxy)) => proxy.clock(),
+            (None, None) => "\u{2014}".to_owned(),
         }
-        self.utilization_text()
     }
 
     pub(super) fn static_facts(&self) -> DeviceGpuFacts {

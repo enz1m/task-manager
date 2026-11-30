@@ -132,7 +132,7 @@ pub(crate) fn collect_processes_in(
         };
         seen_identities.insert(identity_key);
         let display_name = identity.display_name.clone();
-        let kind = identity.kind.clone();
+        let kind = kind_for_owner(identity.kind.clone(), &user, &caller);
         let action_allowed =
             row_action_allowed(&identity, &pid, &user, &caller) && !is_task_manager(&command);
         rows.push(ProcessData {

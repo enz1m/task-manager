@@ -38,3 +38,20 @@ fn gpu_unknown_does_not_graph_a_clock_proxy_or_previous_utilization() {
     fs::remove_file(device.join("gpu_busy_percent")).unwrap();
     assert!(collector.collect_in(&drm).busy().is_none());
 }
+
+#[test]
+fn gpu_without_utilization_keeps_the_tile_headline_short() {
+    let root = ScratchDir::new_restricted("tm-gpu-headline");
+    let device = root.join("device");
+    let drm = root.join("drm");
+    fs::create_dir_all(drm.join("card0")).unwrap();
+    fs::create_dir(&device).unwrap();
+    symlink(&device, drm.join("card0/device")).unwrap();
+    fs::write(device.join("vendor"), "0x1af4").unwrap();
+    let reading = gpu::GpuCollector::default().collect_in(&drm);
+    assert!(reading.busy().is_none());
+    let resource = reading.resource();
+    assert_eq!(resource.name, "GPU");
+    assert_eq!(resource.value, "\u{2014}");
+    assert_eq!(resource.stat1_value, "Utilization unavailable");
+}

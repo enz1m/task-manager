@@ -24,15 +24,14 @@ impl Model {
             .resources
             .first()
             .map_or_else(|| "cpu".to_owned(), |item| item.id.clone());
-        let selected_pid = snapshot
+        // Preselecting a protected row such as Task Manager itself opens on a refusal.
+        let preselected = snapshot
             .processes
-            .first()
-            .map(|item| item.pid.clone())
-            .unwrap_or_default();
-        let selected_process_start_time_ticks = snapshot
-            .processes
-            .first()
-            .map_or(0, |item| item.start_time_ticks);
+            .iter()
+            .find(|process| process.action_allowed)
+            .or_else(|| snapshot.processes.first());
+        let selected_pid = preselected.map(|item| item.pid.clone()).unwrap_or_default();
+        let selected_process_start_time_ticks = preselected.map_or(0, |item| item.start_time_ticks);
         let selected_service = snapshot
             .services
             .first()

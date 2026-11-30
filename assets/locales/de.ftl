@@ -555,6 +555,7 @@ tm-system-activity-af94d7 = Systemaktivität
 tm-system-activity-d31160 = Systemaktivität
 tm-system-data-bf58bd = Systemdaten
 tm-system-process-04cdf7 = Systemprozess
+tm-user-process-3d7a52 = Benutzerprozess
 tm-system-ram-8a6999 = Systemarbeitsspeicher
 tm-system-summary-80b99f = Systemübersicht
 tm-system-summary-spec-f2a7f4 = Spezifikation für system_summary

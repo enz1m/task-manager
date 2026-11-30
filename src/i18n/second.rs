@@ -245,6 +245,7 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("Use", "tm-use-c36d81"),
     ("Used", "tm-used-ae7d8d"),
     ("User", "tm-user-b512d9"),
+    ("User process", "tm-user-process-3d7a52"),
     ("Utilization", "tm-utilization-dee34f"),
     (
         "Utilization per logical processor",

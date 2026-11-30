@@ -28,7 +28,12 @@ impl Model {
                 });
                 if selected_is_visible {
                     false
-                } else if let Some(first) = self.process_table.processes().next() {
+                } else if let Some(first) = self
+                    .process_table
+                    .processes()
+                    .find(|process| process.action_allowed)
+                    .or_else(|| self.process_table.processes().next())
+                {
                     self.selected_pid = first.pid.clone();
                     self.selected_process_start_time_ticks = first.start_time_ticks;
                     true

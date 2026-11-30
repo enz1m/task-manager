@@ -555,6 +555,7 @@ tm-system-activity-af94d7 = Rendszertevékenység
 tm-system-activity-d31160 = rendszertevékenység
 tm-system-data-bf58bd = rendszeradatok
 tm-system-process-04cdf7 = Rendszerfolyamat
+tm-user-process-3d7a52 = Felhasználói folyamat
 tm-system-ram-8a6999 = Rendszermemória
 tm-system-summary-80b99f = Rendszerösszegzés
 tm-system-summary-spec-f2a7f4 = system_summary leírása

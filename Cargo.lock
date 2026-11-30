@@ -4024,7 +4024,7 @@ dependencies = [
 
 [[package]]
 name = "task-manager-app"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "enzui-activity",
  "enzui-agent",

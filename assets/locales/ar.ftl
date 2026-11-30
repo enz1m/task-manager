@@ -538,6 +538,7 @@ tm-system-activity-af94d7 = نشاط النظام
 tm-system-activity-d31160 = نشاط النظام
 tm-system-data-bf58bd = بيانات النظام
 tm-system-process-04cdf7 = عملية نظام
+tm-user-process-3d7a52 = عملية مستخدم
 tm-system-ram-8a6999 = ذاكرة النظام
 tm-system-summary-80b99f = ملخص النظام
 tm-system-summary-spec-f2a7f4 = مواصفة system_summary
