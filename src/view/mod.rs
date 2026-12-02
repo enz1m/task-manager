@@ -1,5 +1,3 @@
-//! Application views over the current model and theme.
-
 pub(crate) mod app_icon;
 pub(crate) mod collection;
 pub(crate) mod copyable;

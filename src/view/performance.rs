@@ -1,6 +1,4 @@
-//! Per-resource Performance page: a rolling-history area chart plus a real
-//! stats column, and (for CPU) a wrapping per-core
-//! utilization grid.
+//! Per-resource history and statistics, with a reflowing grid for CPU cores.
 
 use enzui_core::chart::{DomainPolicy, Series, SeriesId, nice_extent, nice_ticks};
 use enzui_core::semantics::HeadingLevel;
@@ -66,9 +64,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
     // `device_stats` yields a `Stat` only for a resolved field, so an
     // unavailable sensor produces no row rather than `n/a` or `0 °C`.
     let facts = device_stats(model.device_facts(), &res);
-    // The fact rows feed the chart-height reflow input as their own
-    // full-width rows, not as stats grid cells: a fact row is 45 px and
-    // reflows through no column ladder.
+    // Device facts consume full-width rows in the chart-height budget.
     let (identity_rows, compact_stats) = stats_split(&res);
     let ncores = if res.id == "cpu" {
         model.snapshot().cpu_breakdown.cores.len()

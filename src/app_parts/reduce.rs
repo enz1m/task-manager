@@ -1,5 +1,3 @@
-//! Message reducer.
-
 use super::*;
 
 impl App {

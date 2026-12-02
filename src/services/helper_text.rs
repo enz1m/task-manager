@@ -70,14 +70,7 @@ fn is_line_boundary(character: char) -> bool {
     )
 }
 
-/// A code point that occupies no space yet changes what the user sees: the
-/// zero-width family (`U+200B..U+200D`, `U+2060..U+2064`, `U+FEFF`,
-/// `U+180E`) and the bidi marks/overrides/isolates (`U+061C`, `U+200E`,
-/// `U+200F`, `U+202A..U+202E`, `U+2066..U+2069`).
-///
-/// An override can reverse the rest of a heading or announcement, and a
-/// zero-width run pads a name past a visible clamp. They carry no content, so
-/// they are removed rather than folded to a space.
+// Reject formatting controls that can reorder a heading or pad it without visible text.
 fn is_invisible_format(character: char) -> bool {
     matches!(
         character,
@@ -117,11 +110,7 @@ fn sanitize_helper_line(line: &str) -> String {
     out
 }
 
-/// The first line of untrusted text that has any printable content, plus
-/// whether a further such line was dropped.
-///
-/// Splitting on [`is_line_boundary`] is what makes a `U+2028`-separated
-/// payload a continuation rather than one long "line" folded into spaces.
+/// Returns the first printable line and whether another printable line was dropped.
 fn first_line_and_continuation(text: &str) -> (String, bool) {
     let mut lines = text
         .split(is_line_boundary)
@@ -156,10 +145,7 @@ fn stream_noun(stream: OutputStream) -> &'static str {
     }
 }
 
-/// Translate a typed transport failure into one bounded human sentence.
-///
-/// Exhaustive over [`ProcessErrorKind`] and [`CancelCause`], so a new framework
-/// variant fails to compile rather than reaching a user as a `Display` string.
+/// Converts every typed transport failure to bounded text without exposing raw diagnostics.
 pub(crate) fn helper_failure_message(route: HelperRoute<'_>, kind: &ProcessErrorKind) -> String {
     let HelperRoute {
         call,

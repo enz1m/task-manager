@@ -186,7 +186,7 @@ fn no_matches_state<'a>(query: &str, theme: &EnzTheme) -> Element<'a, Message> {
             .with_label(crate::i18n::display("Clear search")),
     )
     .compact(true);
-    let _ = theme; // theme currently unused; status_page reads it from the tree
+    let _ = theme;
     container(hero)
         .width(Length::Fill)
         .height(Length::Fill)
@@ -389,8 +389,7 @@ fn cell_element<'a>(
     _typo: &enzui_theme::TypographyScale,
     selected: bool,
 ) -> Element<'a, Message> {
-    // Rows are a fixed `TABLE_ROW_HEIGHT` and clip, so every cell is
-    // `.single_line_elided()`: one line, an end ellipsis, and an elision probe.
+    // Fixed-height rows require one-line elision in every cell.
     let inner: Element<'a, Message> = match cell {
         Cell::Text(value) => enz_text(value.clone())
             .size(TextSize::Footnote)

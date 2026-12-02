@@ -14,7 +14,6 @@
     </filter>
   </defs>
 
-  <!-- landscape keyline; card 92 x 72 (18..110 x 28..100) with a sheet turned -7 deg; 5 bars on y 90; pulse 7 px -->
   <g filter="url(#enz-taskmanager-drop)">
     <rect x="18" y="28" width="92" height="72" rx="9" fill="#8BC34A" transform="rotate(-7 64 64)"/>
     <rect x="18" y="28" width="92" height="72" rx="9" fill="#FFFFFF"/>

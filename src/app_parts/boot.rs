@@ -1,5 +1,3 @@
-//! App boot.
-
 use super::*;
 
 impl App {

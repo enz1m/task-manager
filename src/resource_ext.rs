@@ -20,7 +20,6 @@ pub(crate) struct Stat {
 pub(crate) trait ResourceView {
     /// Returns slots with a nonempty label or value, preserving slot order.
     fn stats(&self) -> Vec<Stat>;
-    /// The resource's accent colour as an iced `Color`.
     fn accent(&self) -> Color;
 }
 

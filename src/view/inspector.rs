@@ -149,9 +149,7 @@ fn service_inspector<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message
     let usage = usage_line(&s.cpu, &s.memory);
     let mut rows: Vec<Element<'a, Message>> = vec![
         labelled_action_value("Status", Field::Status, &status, typo, sizing, *sp),
-        // Compact Services keeps State but drops the separate Sub-state
-        // column, so the exact table value (for example `running`) stays
-        // reachable as its own folded field.
+        // Keep the exact sub-state accessible when compact layouts omit its column.
         labelled_action_value(
             "Sub-state",
             Field::SubState,
@@ -195,9 +193,7 @@ fn service_inspector<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message
 
     let note = (!s.action_allowed).then(|| "Protected service: actions disabled".to_owned());
 
-    // Offer what the unit's state allows: Start for a stopped or failed unit,
-    // Stop and Restart for a running one (an active red Stop on a dead unit
-    // was the only enabled-looking control on the row).
+    // Offer only actions valid for the unit's reported state.
     let running = s.is_running();
     let actions = service_action_grid(
         vec![

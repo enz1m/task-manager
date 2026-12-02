@@ -46,11 +46,7 @@ impl Page {
         !matches!(self, Page::Performance)
     }
 
-    /// The titlebar search placeholder for this page.
-    ///
-    /// The placeholder is the field's accessible name, so it names only the
-    /// fields this page filters on. Performance returns the process wording as
-    /// an inert default.
+    // The placeholder is also the accessible name, so it must match the fields the page filters.
     pub(crate) fn search_placeholder(self) -> &'static str {
         match self {
             Page::Services => crate::SERVICES_SEARCH_PLACEHOLDER,
@@ -66,10 +62,7 @@ impl Page {
         }
     }
 
-    /// The page's stable storage id.
-    ///
-    /// The id is persisted by `session::Session`, so these strings are a
-    /// storage format and must not follow variant renames.
+    // Persisted page IDs stay stable across variant renames.
     pub(crate) fn id(self) -> &'static str {
         match self {
             Page::Performance => "performance",

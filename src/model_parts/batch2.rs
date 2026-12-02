@@ -96,8 +96,6 @@ impl Model {
         self.device_facts_loaded = true;
     }
 
-    /// Owned collections use explicit Pending status; unowned fixtures retain
-    /// their raw-empty loading convention.
     pub(crate) fn processes_warming(&self) -> bool {
         if self.collection_health.managed {
             self.collection_health

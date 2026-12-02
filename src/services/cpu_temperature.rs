@@ -96,10 +96,8 @@ impl CpuTemperatureSensor {
     }
 }
 
-/// A fresh CPU temperature and its exact sensor identity, or unavailable.
-/// Collection retains no previous value or temperature history. Signed integer
-/// milli-Celsius remains authoritative; display rounds to tenths, ties away
-/// from zero, within the inclusive -40..=150°C plausibility envelope.
+/// Reports a fresh reading in millidegrees Celsius with the exact sensor identity.
+/// Display rounds to tenths within the −40 through 150 °C plausibility range.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CpuTemperatureReading {
     measurement: Option<(CpuTemperatureSensor, i32)>,

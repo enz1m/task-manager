@@ -1,5 +1,3 @@
-//! Window close.
-
 use super::*;
 
 impl App {

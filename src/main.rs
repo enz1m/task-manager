@@ -1,5 +1,3 @@
-//! Task Manager.
-//!
 #![deny(unconditional_recursion)]
 
 #[cfg(test)]

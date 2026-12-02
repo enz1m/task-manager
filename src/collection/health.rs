@@ -191,7 +191,6 @@ impl Health {
         }
     }
 }
-/// An elapsed time as a person says it: "12 s", "3 min", "2 h".
 fn ago(elapsed: std::time::Duration) -> String {
     let secs = elapsed.as_secs();
     match secs {
@@ -211,7 +210,6 @@ fn ago(elapsed: std::time::Duration) -> String {
 }
 
 impl SourceKind {
-    /// What this source collects, in a sentence.
     pub(crate) fn noun(self) -> &'static str {
         match self {
             SourceKind::Processes => "processes",

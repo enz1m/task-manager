@@ -1,5 +1,3 @@
-//! Update entry.
-
 use super::*;
 
 impl App {

@@ -2,7 +2,6 @@
 
 use super::*;
 
-/// The complete, render-free application state.
 #[derive(Debug)]
 pub(crate) struct Model {
     // Cancel journal transport before collection workers are joined during field drop.

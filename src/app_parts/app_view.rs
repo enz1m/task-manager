@@ -1,5 +1,3 @@
-//! View and subscription.
-
 use super::*;
 
 impl App {
@@ -85,8 +83,6 @@ impl App {
         )
     }
 
-    /// Status notices from the action and session owners, each with its
-    /// dismissal key, minus the ones the user dismissed.
     pub(crate) fn status_notices(
         &self,
     ) -> Vec<(String, enzui_widgets::notice_stack::EnzNotice<Message>)> {
@@ -96,9 +92,7 @@ impl App {
         notices
     }
 
-    /// Forgets dismissals whose notice is gone, keeping the set bounded. Runs
-    /// on dismissal only: a page-save failure clears while each retry is in
-    /// flight, and pruning then would bring the same failure straight back.
+    // Keep dismissal keys through retries so the same failure stays hidden while it is in flight.
     pub(crate) fn prune_dismissed_notices(&mut self) {
         if self.model.dismissed_notices.is_empty() {
             return;

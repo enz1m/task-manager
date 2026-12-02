@@ -1,5 +1,3 @@
-//! Confirmations.
-
 use super::*;
 
 impl App {

@@ -292,12 +292,7 @@ impl ServiceData {
     }
 }
 
-/// One observation in a rolling history ring.
-///
-/// A sample carries the monotonic time it was taken at, from the model's clock
-/// epoch. The rings are not a 1 Hz series (manual refresh, page re-keys and
-/// minimize all add or withhold samples), so every elapsed-time claim derives
-/// from `at`, never from the sample index.
+/// A history sample carries its monotonic timestamp because collection intervals vary.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct GraphPointData {
     pub(crate) user: i32,

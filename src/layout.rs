@@ -19,12 +19,10 @@ pub(crate) fn tablet_breakpoint() -> f32 {
 /// Width of an inspector beside the table, in logical px.
 pub(crate) const INSPECTOR_WIDTH: f32 = 280.0;
 
-/// Whether the width is below the compact threshold.
 pub(crate) fn is_compact(window_width: f32) -> bool {
     window_width < mobile_breakpoint()
 }
 
-/// Whether the width is below the table/inspector stacking threshold.
 pub(crate) fn should_stack(window_width: f32) -> bool {
     window_width < tablet_breakpoint()
 }
@@ -138,7 +136,6 @@ pub(crate) struct PerfContent {
     pub(crate) identity_stats: usize,
     /// Stats drawn as cells in the reflowing compact grid.
     pub(crate) compact_stats: usize,
-    /// Device-fact rows below the stats.
     pub(crate) facts: usize,
     /// Per-logical-processor meters (0 for a resource with no core grid).
     pub(crate) cores: usize,
@@ -146,7 +143,6 @@ pub(crate) struct PerfContent {
     pub(crate) copyable_rows: usize,
 }
 
-/// Performance row counts after responsive grids reflow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct PerfRows {
     pub(crate) identity_rows: usize,
@@ -221,9 +217,7 @@ pub(crate) fn table_column_widths(
             .iter()
             .map(|weight| weight / total * width)
             .collect();
-        // Value columns keep room for a PID, "3,403.0 MiB" or "Sleeping"; the
-        // widest (name) column gives up the difference. Pure proportions cut
-        // them to "414…" at 900 px.
+        // Keep value columns wide enough for complete process states and measurements.
         let primary = weights
             .iter()
             .enumerate()

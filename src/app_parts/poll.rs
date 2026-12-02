@@ -1,5 +1,3 @@
-//! Collection polling.
-
 use super::*;
 
 impl App {

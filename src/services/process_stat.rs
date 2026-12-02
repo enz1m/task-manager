@@ -80,7 +80,7 @@ pub(crate) fn parse_process_stat_comm(text: &str) -> Option<&str> {
 #[allow(
     unsafe_code,
     reason = "sysconf FFI takes a constant selector and validates its result"
-)] // reviewed libc sysconf FFI (inventoried).
+)]
 pub(crate) fn clock_ticks_per_second() -> f64 {
     // SAFETY: `sysconf` has no pointer arguments and `_SC_CLK_TCK` is a
     // read-only process-global query. A non-positive result is an error.
