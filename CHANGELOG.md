@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 — 2026-12-02
+
+- Scroll the process table on a touch screen.
+
 ## 0.1.8 — 2026-12-02
 
 - The process list refreshes with less CPU use.
