@@ -35,7 +35,7 @@ tokio = { version = "1", features = ["time", "rt"] }
 libc = "0.2"
 log = "0.4"
 # Use pidfds to keep PID reuse from redirecting signal delivery.
-rustix = { version = "1.1", features = ["process", "event"] }
+rustix = { version = "1.1", features = ["event", "fs", "process"] }
 
 [dev-dependencies]
 enzui-test-support = { git = "https://github.com/enz1m/enzui.git", rev = "1adde90b952e1a3d3afbbd52728f0faf1007382e" }

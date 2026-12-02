@@ -45,12 +45,13 @@ pub(crate) struct ProcessStatLine {
 // The remainder starts at field 3: utime, stime and starttime are fields 14, 15 and 22.
 pub(crate) fn parse_process_stat(text: &str) -> Option<ProcessStat> {
     let (_, remainder) = text.rsplit_once(") ")?;
-    let fields: Vec<&str> = remainder.split_whitespace().collect();
-    let user = fields.get(11)?.parse::<u64>().ok()?;
-    let system = fields.get(12)?.parse::<u64>().ok()?;
-    let start_time_ticks = fields.get(19)?.parse::<u64>().ok()?;
+    let mut fields = remainder.split_whitespace();
+    let parent_pid = fields.nth(1)?.parse().ok()?;
+    let user = fields.nth(9)?.parse::<u64>().ok()?;
+    let system = fields.next()?.parse::<u64>().ok()?;
+    let start_time_ticks = fields.nth(6)?.parse::<u64>().ok()?;
     Some(ProcessStat {
-        parent_pid: fields.get(1)?.parse().ok()?,
+        parent_pid,
         user_ticks: user,
         system_ticks: system,
         start_time_ticks,

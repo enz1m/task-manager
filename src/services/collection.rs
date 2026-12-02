@@ -51,6 +51,7 @@ pub(crate) fn collect_processes_in(
     let mem_total_kib = read_mem_total_kib(proc_root);
 
     let mut scanned = Vec::new();
+    let mut buffers = ScanBuffers::default();
     for entry in entries.flatten() {
         if cancellation.is_terminal() {
             return (Vec::new(), true);
@@ -61,7 +62,7 @@ pub(crate) fn collect_processes_in(
         if pid.is_empty() || !pid.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
-        if let Some(process) = scan_process(&entry.path(), pid) {
+        if let Some(process) = scan_process(&entry.path(), pid, &mut buffers) {
             scanned.push(process);
         }
     }
@@ -70,15 +71,17 @@ pub(crate) fn collect_processes_in(
         lifetime_share(b, uptime_ticks).total_cmp(&lifetime_share(a, uptime_ticks))
     });
 
-    let mut rows = Vec::new();
+    let mut rows = Vec::with_capacity(scanned.len());
     let mut thread_total: u64 = 0;
     let sampled_at = std::time::Instant::now();
     let ticks_per_second = clock_ticks_per_second();
     let logical_cpus = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
     let caller = current_user();
+    let caller_uid = rustix::process::getuid().as_raw();
     // Prune identities absent from this scan to bound cache growth under process churn.
     let mut seen_identities: std::collections::HashSet<ProcessIdentityKey> =
-        std::collections::HashSet::new();
+        std::collections::HashSet::with_capacity(scanned.len());
+    let mut identity_cache = process_identity_cache().lock().ok();
     for row in scanned {
         let ScannedProcess {
             pid,
@@ -90,7 +93,7 @@ pub(crate) fn collect_processes_in(
         } = row;
         thread_total = thread_total.saturating_add(threads);
         let comm = stat_line.comm;
-        let user = user_name(stat_line.kernel_uid);
+        let user = user_name_for(stat_line.kernel_uid, caller_uid, &caller);
         let start_time_ticks = stat_line.stat.start_time_ticks;
         let process_instance = ProcessTarget {
             pid: pid.clone(),
@@ -114,21 +117,17 @@ pub(crate) fn collect_processes_in(
             comm: comm.clone(),
             command: command.clone(),
         };
-        let identity = {
-            let cached = process_identity_cache()
-                .lock()
-                .ok()
-                .and_then(|cache| cache.get(&identity_key).cloned());
-            match cached {
-                Some(identity) => identity,
+        let identity = if let Some(cache) = identity_cache.as_deref_mut() {
+            match cache.get(&identity_key) {
+                Some(identity) => identity.clone(),
                 None => {
                     let identity = derive_process_identity(app_index, &comm, &command);
-                    if let Ok(mut cache) = process_identity_cache().lock() {
-                        cache.insert(identity_key.clone(), identity.clone());
-                    }
+                    cache.insert(identity_key.clone(), identity.clone());
                     identity
                 }
             }
+        } else {
+            derive_process_identity(app_index, &comm, &command)
         };
         seen_identities.insert(identity_key);
         let display_name = identity.display_name.clone();
@@ -142,7 +141,7 @@ pub(crate) fn collect_processes_in(
             pid,
             start_time_ticks,
             kernel_uid: stat_line.kernel_uid,
-            name: display_name.clone(),
+            name: display_name,
             command_line: command,
             action_allowed,
             cpu,
@@ -155,10 +154,11 @@ pub(crate) fn collect_processes_in(
         });
     }
 
-    attribute_application_trees(&mut rows);
-    if let Ok(mut cache) = process_identity_cache().lock() {
+    if let Some(cache) = identity_cache.as_deref_mut() {
         cache.retain(|key, _| seen_identities.contains(key));
     }
+    drop(identity_cache);
+    attribute_application_trees(&mut rows);
     if let Ok(mut previous) = process_cpu_previous().lock() {
         *previous = samples;
     }
@@ -171,7 +171,8 @@ pub(crate) fn collect_processes_in(
 
 pub(crate) fn local_signal_target(pid: u32) -> bool {
     let directory = Path::new("/proc").join(pid.to_string());
-    scan_process(&directory, pid.to_string()).is_some_and(|row| {
+    let mut buffers = ScanBuffers::default();
+    scan_process(&directory, pid.to_string(), &mut buffers).is_some_and(|row| {
         !is_task_manager(&row.command)
             && !super::process_stat::is_protected_process(&row.stat_line.comm, &row.command)
     })
@@ -185,19 +186,49 @@ fn is_task_manager(command: &str) -> bool {
     })
 }
 
-fn scan_process(directory: &std::path::Path, pid: String) -> Option<ScannedProcess> {
-    use std::os::fd::AsRawFd;
+#[derive(Default)]
+struct ScanBuffers {
+    stat: String,
+    status: String,
+    cmdline: Vec<u8>,
+}
+
+fn open_proc_child(dir: &std::fs::File, name: &std::ffi::CStr) -> std::io::Result<std::fs::File> {
+    use rustix::fs::{Mode, OFlags, openat};
+    let fd = openat(dir, name, OFlags::RDONLY | OFlags::CLOEXEC, Mode::empty())?;
+    Ok(std::fs::File::from(fd))
+}
+
+fn read_proc_file_into(
+    dir: &std::fs::File,
+    name: &std::ffi::CStr,
+    out: &mut String,
+) -> Result<(), ()> {
+    use std::io::Read;
+    out.clear();
+    let file = open_proc_child(dir, name).map_err(|_| ())?;
+    file.take(4097).read_to_string(out).map_err(|_| ())?;
+    if out.len() > 4096 {
+        return Err(());
+    }
+    Ok(())
+}
+
+fn scan_process(
+    directory: &std::path::Path,
+    pid: String,
+    buffers: &mut ScanBuffers,
+) -> Option<ScannedProcess> {
     // One open proc directory prevents PID reuse from mixing files from two processes.
     let handle = std::fs::File::open(directory).ok()?;
-    let fd = handle.as_raw_fd();
-    let stat = read_action_proc_file(format!("/proc/self/fd/{fd}/stat")).ok()?;
-    let counters = parse_process_stat(&stat)?;
-    let comm = parse_process_stat_comm(&stat)
+    read_proc_file_into(&handle, c"stat", &mut buffers.stat).ok()?;
+    let counters = parse_process_stat(&buffers.stat)?;
+    let comm = parse_process_stat_comm(&buffers.stat)
         .unwrap_or_default()
         .to_owned();
-    let status = read_action_proc_file(format!("/proc/self/fd/{fd}/status")).ok()?;
-    let fields = parse_process_status(&status);
-    let argv = read_cmdline(&format!("/proc/self/fd/{fd}/cmdline"));
+    read_proc_file_into(&handle, c"status", &mut buffers.status).ok()?;
+    let fields = parse_process_status(&buffers.status);
+    let argv = read_cmdline_from_dir(&handle, &mut buffers.cmdline);
     let command = if argv.is_empty() {
         format!("[{comm}]")
     } else {
@@ -245,22 +276,22 @@ pub(crate) fn parse_process_status(text: &str) -> StatusFields {
 }
 
 // Retain at most 64 KiB of argv, replacing NUL separators with spaces.
-fn read_cmdline(path: &str) -> String {
+fn read_cmdline_from_dir(dir: &std::fs::File, bytes: &mut Vec<u8>) -> String {
     use std::io::Read;
     const CMDLINE_MAX_BYTES: u64 = 64 * 1024;
-    let mut bytes = Vec::new();
-    if let Ok(file) = std::fs::File::open(path) {
-        let _ = file.take(CMDLINE_MAX_BYTES).read_to_end(&mut bytes);
+    bytes.clear();
+    if let Ok(file) = open_proc_child(dir, c"cmdline") {
+        let _ = file.take(CMDLINE_MAX_BYTES).read_to_end(bytes);
     }
     while bytes.last() == Some(&0) {
         bytes.pop();
     }
-    for byte in &mut bytes {
+    for byte in bytes.iter_mut() {
         if *byte == 0 {
             *byte = b' ';
         }
     }
-    String::from_utf8_lossy(&bytes).into_owned()
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 fn lifetime_share(process: &ScannedProcess, uptime_ticks: u64) -> f64 {
@@ -297,7 +328,7 @@ fn percent_of(rss_kib: u64, mem_total_kib: u64) -> String {
 }
 
 // Match the caller by UID even when its account exists only through NSS.
-fn user_name(uid: Option<u32>) -> String {
+fn user_name_for(uid: Option<u32>, caller_uid: u32, caller: &str) -> String {
     static PASSWD: std::sync::LazyLock<HashMap<u32, String>> = std::sync::LazyLock::new(|| {
         std::fs::read_to_string("/etc/passwd")
             .map(|text| parse_passwd(&text))
@@ -309,8 +340,8 @@ fn user_name(uid: Option<u32>) -> String {
     if uid == 0 {
         return "root".to_owned();
     }
-    if uid == rustix::process::getuid().as_raw() {
-        return current_user();
+    if uid == caller_uid {
+        return caller.to_owned();
     }
     PASSWD.get(&uid).cloned().unwrap_or_else(|| uid.to_string())
 }
