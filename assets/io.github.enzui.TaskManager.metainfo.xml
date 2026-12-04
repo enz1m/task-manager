@@ -27,6 +27,9 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.12" date="2026-12-04">
+      <description><p>Show GPU utilization and clock speeds on Intel graphics using the Xe driver.</p></description>
+    </release>
     <release version="0.1.11" date="2026-12-02">
       <description><p>Process sorting and live charts update more smoothly. The Flatpak follows your system theme.</p></description>
     </release>
