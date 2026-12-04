@@ -29,7 +29,7 @@ pub(crate) use disk::DiskIoCollector;
 pub(crate) use disk::{DiskActivity, DiskCapacity, DiskReading, root_mount_point};
 
 mod gpu;
-pub(crate) use gpu::{GpuBusy, GpuReading};
+pub(crate) use gpu::{GpuBusy, GpuReading, XeCollector};
 
 mod cpu_temperature;
 pub(crate) use cpu_temperature::CpuTemperatureReading;

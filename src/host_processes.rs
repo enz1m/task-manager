@@ -1,7 +1,7 @@
 use crate::process_details::{self, Failure, Reading};
 use crate::services::{
-    LinuxProcessSignalBackend, PinnedProcess, ProcessData, ProcessSignalBackend, ProcessTarget,
-    Signal, SignalFailure,
+    GpuBusy, LinuxProcessSignalBackend, PinnedProcess, ProcessData, ProcessSignalBackend,
+    ProcessTarget, Signal, SignalFailure, XeCollector,
 };
 use enzui_core::cancellation::CancelToken;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -22,6 +22,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 #[derive(Deserialize, Serialize)]
 enum Request {
     Sample,
+    XeUtilization(String),
     Details(ProcessTarget),
     Pin(u32),
     Send(Signal),
@@ -42,12 +43,14 @@ struct PinIdentity {
 
 #[derive(Default)]
 struct Worker {
+    xe: XeCollector,
     pin: Option<(Box<dyn PinnedProcess>, PinIdentity)>,
 }
 
 #[derive(Deserialize, Serialize)]
 enum Response {
     Sample(Sample),
+    XeUtilization(Option<i32>),
     Details(Reading),
     Pinned(Result<PinIdentity, SignalFailure>),
     Sent(Result<(), SignalFailure>),
@@ -284,25 +287,52 @@ thread_local! {
 }
 
 pub(crate) fn sample(token: &CancelToken) -> Option<Sample> {
+    sample_with(Request::Sample, token, |response| match response {
+        Response::Sample(sample) => Some(sample),
+        _ => None,
+    })
+}
+
+pub(crate) fn xe_utilization(slot: &str, token: &CancelToken) -> Option<GpuBusy> {
+    sample_with(
+        Request::XeUtilization(slot.to_owned()),
+        token,
+        |response| match response {
+            Response::XeUtilization(percent) => Some(percent.and_then(GpuBusy::from_percent)),
+            _ => None,
+        },
+    )
+    .flatten()
+}
+
+fn sample_with<T>(
+    request: Request,
+    token: &CancelToken,
+    decode: impl FnOnce(Response) -> Option<T>,
+) -> Option<T> {
     SAMPLER.with(|state| {
         let mut state = state.borrow_mut();
         if token.is_terminal() || state.retry_at.is_some_and(|retry| retry > Instant::now()) {
             return None;
         }
         let result = match state.client.as_mut() {
-            Some(client) => client.call(Request::Sample, token),
+            Some(client) => client.call(request, token),
             None => Client::open().and_then(|mut client| {
-                let response = client.call(Request::Sample, token)?;
+                let response = client.call(request, token)?;
                 state.client = Some(client);
                 Ok(response)
             }),
         };
-        if let Ok(Response::Sample(sample)) = result {
-            return Some(sample);
-        }
+        let error = match result {
+            Ok(response) => match decode(response) {
+                Some(sample) => return Some(sample),
+                None => None,
+            },
+            Err(error) => Some(error),
+        };
         state.client = None;
         if !token.is_terminal() {
-            log::warn!("Host process collector unavailable: {:?}", result.err());
+            log::warn!("Host collector unavailable: {error:?}");
             state.retry_at = Some(Instant::now() + RETRY_DELAY);
         }
         None
@@ -408,6 +438,11 @@ impl Worker {
                     threads: crate::services::collect_thread_total(),
                 })
             }
+            Request::XeUtilization(slot) => Response::XeUtilization(
+                self.xe
+                    .collect(Path::new("/proc"), &slot)
+                    .map(GpuBusy::percent),
+            ),
             Request::Details(target) => {
                 Response::Details(process_details::collect_local(&target, &CancelToken::new()))
             }

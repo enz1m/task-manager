@@ -494,6 +494,7 @@ pub(crate) fn collect_snapshot_with_data(
     services: Vec<ServiceData>,
     processes_fabricated: bool,
     services_fabricated: bool,
+    token: &CancelToken,
 ) -> Snapshot {
     let start = std::time::Instant::now();
     let cpu_breakdown = collect_cpu_breakdown();
@@ -502,7 +503,7 @@ pub(crate) fn collect_snapshot_with_data(
     let uptime = uptime_text();
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
-    let gpu = gpu_summary();
+    let gpu = gpu_summary(token);
     let cpu_count = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     let load_avg = fs::read_to_string("/proc/loadavg")
         .ok()

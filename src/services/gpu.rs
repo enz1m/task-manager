@@ -4,6 +4,9 @@ use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+mod xe;
+pub(crate) use xe::XeCollector;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct GpuIdentityKey {
     device: PathBuf,
@@ -43,14 +46,18 @@ enum Presence {
     Present(Adapter),
 }
 
-/// A direct kernel busy percentage or RC6 awake-time estimate, including zero.
+/// A sampled GPU busy percentage, including zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct GpuBusy(u8);
 
 impl GpuBusy {
     fn parse(text: &str) -> Option<Self> {
-        let value = u8::try_from(decimal(text)?).ok()?;
-        (value <= 100).then_some(Self(value))
+        Self::from_percent(i32::try_from(decimal(text)?).ok()?)
+    }
+
+    pub(crate) fn from_percent(percent: i32) -> Option<Self> {
+        let percent = u8::try_from(percent).ok()?;
+        (percent <= 100).then_some(Self(percent))
     }
 
     pub(crate) fn percent(self) -> i32 {
@@ -58,7 +65,7 @@ impl GpuBusy {
     }
 }
 
-/// Positive integer MHz for clock metadata, with current no greater than maximum.
+/// Clock metadata in MHz, with current no greater than maximum.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct FrequencyProxy {
     current_mhz: u64,
@@ -69,7 +76,7 @@ impl FrequencyProxy {
     fn parse(current: &str, maximum: &str) -> Option<Self> {
         let current_mhz = decimal(current)?;
         let maximum_mhz = decimal(maximum)?;
-        if current_mhz == 0 || maximum_mhz == 0 || current_mhz > maximum_mhz {
+        if maximum_mhz == 0 || current_mhz > maximum_mhz {
             return None;
         }
         Some(Self {
@@ -268,6 +275,7 @@ impl GpuReading {
 pub(super) struct GpuCollector {
     selected: Option<GpuIdentityKey>,
     rc6: Option<(GpuIdentityKey, u64, std::time::Instant)>,
+    xe: XeCollector,
 }
 
 // Reject short residency intervals to limit millisecond counter quantization.
@@ -277,11 +285,36 @@ impl GpuCollector {
     // Select the lowest numeric card initially, retaining its device identity
     // across enumeration changes instead of following a newly inserted card.
     pub(super) fn collect_in(&mut self, root: &Path) -> GpuReading {
-        self.collect_at(root, std::time::Instant::now())
+        self.collect_at(root, Path::new("/proc"), std::time::Instant::now())
     }
 
-    pub(super) fn collect_at(&mut self, root: &Path, now: std::time::Instant) -> GpuReading {
+    pub(super) fn collect_at(
+        &mut self,
+        root: &Path,
+        proc_root: &Path,
+        now: std::time::Instant,
+    ) -> GpuReading {
+        self.collect_with(root, now, |collector, slot| {
+            collector.collect(proc_root, slot)
+        })
+    }
+
+    pub(super) fn collect_with_xe(
+        &mut self,
+        root: &Path,
+        utilization: impl FnOnce(&str) -> Option<GpuBusy>,
+    ) -> GpuReading {
+        self.collect_with(root, std::time::Instant::now(), |_, slot| utilization(slot))
+    }
+
+    fn collect_with(
+        &mut self,
+        root: &Path,
+        now: std::time::Instant,
+        utilization: impl FnOnce(&mut XeCollector, &str) -> Option<GpuBusy>,
+    ) -> GpuReading {
         let Ok(cards) = adapters(root) else {
+            self.xe = XeCollector::default();
             return GpuReading::default();
         };
         let selected = cards
@@ -290,6 +323,7 @@ impl GpuCollector {
             .or_else(|| cards.first());
         let Some(adapter) = selected else {
             self.selected = None;
+            self.xe = XeCollector::default();
             return GpuReading {
                 presence: Presence::Absent,
                 ..GpuReading::default()
@@ -309,19 +343,32 @@ impl GpuCollector {
             }
             _ => "Graphics adapter".to_owned(),
         };
-        // A missing direct percentage falls back to the fraction of time outside RC6.
-        let rc6 = rc6_residency_ms(&root.join(&adapter.card));
-        let busy = match read("gpu_busy_percent").as_deref().and_then(GpuBusy::parse) {
-            Some(busy) => Some(busy),
-            None => self.rc6_busy(&adapter.key, rc6, now),
+        let is_xe = fs::read_link(device.join("driver")).is_ok_and(|driver| driver.ends_with("xe"));
+        if !is_xe || self.selected.as_ref() != Some(&adapter.key) {
+            self.xe = XeCollector::default();
+        }
+        let (busy, frequency) = if is_xe {
+            let busy = device
+                .file_name()
+                .and_then(|name| name.to_str())
+                .and_then(|pci_slot| utilization(&mut self.xe, pci_slot));
+            (busy, xe::frequency(device))
+        } else {
+            // A missing direct percentage falls back to the fraction of time outside RC6.
+            let busy = read("gpu_busy_percent")
+                .as_deref()
+                .and_then(GpuBusy::parse)
+                .or_else(|| {
+                    let rc6 = rc6_residency_ms(&root.join(&adapter.card));
+                    self.rc6_busy(&adapter.key, rc6, now)
+                });
+            let path = device.join("drm").join(&adapter.card);
+            let frequency = read_frequency(&path, "gt_cur_freq_mhz", "gt_act_freq_mhz")
+                .zip(read_frequency(&path, "gt_max_freq_mhz", "gt_RP0_freq_mhz"))
+                .and_then(|(current, maximum)| FrequencyProxy::parse(&current, &maximum))
+                .filter(|frequency| frequency.current_mhz > 0);
+            (busy, frequency)
         };
-        let frequency_path = device.join("drm").join(&adapter.card);
-        let current = read_frequency(&frequency_path, "gt_cur_freq_mhz", "gt_act_freq_mhz");
-        let maximum = read_frequency(&frequency_path, "gt_max_freq_mhz", "gt_RP0_freq_mhz");
-        let frequency = current
-            .as_deref()
-            .zip(maximum.as_deref())
-            .and_then(|(current, maximum)| FrequencyProxy::parse(current, maximum));
         let memory = GpuMemory::parse(
             read("mem_info_vram_total").as_deref(),
             read("mem_info_vram_used").as_deref(),
@@ -334,6 +381,7 @@ impl GpuCollector {
             .map(|current| &current.key)
             != Some(&adapter.key)
         {
+            self.xe = XeCollector::default();
             return GpuReading::default();
         }
         self.selected = Some(adapter.key.clone());
