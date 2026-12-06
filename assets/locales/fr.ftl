@@ -697,7 +697,10 @@ tm-logical-count = { $count ->
        *[other] { $count } logiques
     }
 tm-no-logs-reason = Aucun journal disponible : { $reason }
-tm-journal-caption = Les { $count } dernières entrées du journal. Les lignes plus anciennes peuvent être tronquées.
+tm-journal-caption = { $count ->
+        [one] La dernière entrée du journal. Les lignes plus anciennes peuvent être tronquées.
+       *[other] Les { $count } dernières entrées du journal. Les lignes plus anciennes peuvent être tronquées.
+    }
 tm-logs-f6134b = Journaux — { $arg0 }
 tm-logs-task-eb68cc = Tâche de lecture du journal
 tm-logsevent-f0a041 = LogsEvent
