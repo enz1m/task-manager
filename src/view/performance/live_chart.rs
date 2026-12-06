@@ -399,14 +399,14 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
 
         if state.chrome_key.borrow().as_ref() != Some(&key) {
             state.chrome.clear();
-            *state.chrome_key.borrow_mut() = Some(key.clone());
+            *state.chrome_key.borrow_mut() = Some(key);
         }
         let chrome = state.chrome.draw(renderer, size, |frame| {
-            let _ = enzui_widgets::area_chart::draw_static(frame, size, &[], key.clone());
+            let _ = enzui_widgets::area_chart::draw_static(frame, size, &[], key);
         });
 
         let slides = !reduced && self.has_curve();
-        let drawn_for = (key.clone(), self.sampled_at, slides);
+        let drawn_for = (key, self.sampled_at, slides);
         if state.areas_for.borrow().as_ref() != Some(&drawn_for) {
             state.areas.clear();
             *state.areas_for.borrow_mut() = Some(drawn_for);
