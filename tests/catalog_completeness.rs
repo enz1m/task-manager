@@ -115,3 +115,35 @@ fn every_translation_has_every_message_with_its_placeables() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn french_journal_caption_distinguishes_singular_and_plural() {
+    use enzui_core::localization::{Arguments, CatalogBuilder, Locale, Localizer};
+
+    let english = std::fs::read_to_string(Path::new(LOCALES).join("en-US.ftl")).unwrap();
+    let french = std::fs::read_to_string(Path::new(LOCALES).join("fr.ftl")).unwrap();
+    let mut builder = CatalogBuilder::new();
+    builder.add_resource("en-US", &english).unwrap();
+    builder.add_resource("fr", &french).unwrap();
+    let localizer = Localizer::new(
+        builder.build(),
+        vec!["fr-FR".parse().unwrap()],
+        Locale::default(),
+    );
+
+    let mut one = Arguments::new();
+    one.set("count", 1_u64);
+    assert_eq!(
+        localizer.text_with("tm-journal-caption", &one),
+        "La dernière entrée du journal. Les lignes plus anciennes peuvent être tronquées."
+    );
+
+    let mut many = Arguments::new();
+    many.set("count", 50_u64);
+    assert_eq!(
+        localizer
+            .text_with("tm-journal-caption", &many)
+            .replace(['\u{2068}', '\u{2069}'], ""),
+        "Les 50 dernières entrées du journal. Les lignes plus anciennes peuvent être tronquées."
+    );
+}
