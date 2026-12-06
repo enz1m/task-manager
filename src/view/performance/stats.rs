@@ -274,11 +274,10 @@ pub(crate) fn core_grid<'a>(
 ) -> Element<'a, Message> {
     let cores = &model.snapshot().cpu_breakdown.cores;
     let columns = crate::layout::core_columns(width);
-    let animated = model.animate_samples();
 
     let cells: Vec<Element<'a, Message>> = cores
         .iter()
-        .map(|core| core_cell(&core.label, core.percent, accent, palette, animated))
+        .map(|core| core_cell(&core.label, core.percent, accent, palette))
         .collect();
     let grid: Element<'a, Message> = enz_grid(columns, cells).gap(6.0).stretch_cells(true).into();
 
@@ -297,14 +296,15 @@ fn core_cell<'a>(
     percent: Option<i32>,
     accent: Color,
     palette: &enzui_theme::Palette,
-    animated: bool,
 ) -> Element<'a, Message> {
     let sampled: enzui_widgets::Sampled<f32> =
         percent.map(|p| p.clamp(0, 100) as f32 / 100.0).into();
     let mut bar_tokens = ProgressBarTokens::from_palette(palette);
     bar_tokens.track = palette.surface_selected;
+    // Per-core level bars update crisply with their 1 Hz numeric labels rather
+    // than running simultaneous 60 FPS glides on every sample tick.
     let bar = enz_progress_bar_sampled(sampled)
-        .animated(animated)
+        .animated(false)
         .fill_color(accent)
         .bar_height(6.0)
         .bar_radius(3.0)

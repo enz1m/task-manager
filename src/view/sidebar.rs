@@ -24,7 +24,6 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message> 
         typography: theme.typography,
         spacing: *sp,
         chart_theme: crate::theme::instant_sample_theme(theme),
-        animated: model.animate_samples(),
     };
 
     let mut resource_rows = column![].spacing(sp.space3);
@@ -148,7 +147,6 @@ struct TileStyle {
     typography: enzui_theme::TypographyScale,
     spacing: enzui_theme::SpacingScale,
     chart_theme: iced::Theme,
-    animated: bool,
 }
 
 fn resource_tile_content<'a>(
@@ -208,7 +206,6 @@ fn resource_tile_content<'a>(
             percent.map(|value| value.clamp(0, 100) as f32 / 100.0),
             accent,
             palette,
-            style.animated,
         ),
         // Keeps the tile height equal to tiles with a meter.
         Meter::Hidden => iced::widget::Space::new().height(METER_HEIGHT).into(),
@@ -278,12 +275,12 @@ fn meter_bar<'a>(
     fraction: Option<f32>,
     accent: Color,
     palette: &enzui_theme::Palette,
-    animated: bool,
 ) -> Element<'a, Message> {
     let mut tokens = ProgressBarTokens::from_palette(palette);
     tokens.track = palette.surface_selected;
+    // Sidebar resource meters step with the 1 Hz sparklines and value text.
     enz_progress_bar_sampled(fraction.into())
-        .animated(animated)
+        .animated(false)
         .fill_color(accent)
         .bar_height(METER_HEIGHT)
         .bar_radius(2.0)
