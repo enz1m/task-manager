@@ -7,7 +7,7 @@ use enzui_widgets::chart_geometry::{PlotGeometry, plot_geometry_with};
 use enzui_widgets::focus_button::{FocusStatus, focus_button_maybe};
 use enzui_widgets::viewport_gate::ViewportGate;
 use iced::advanced::graphics::geometry::Renderer as _;
-use iced::advanced::renderer::{NodeId, Track, TrackAnimation};
+use iced::advanced::renderer::NodeId;
 use iced::advanced::widget::{Tree, tree};
 use iced::advanced::{Layout, Shell, Widget, layout, mouse, renderer};
 use iced::widget::canvas::{self, Frame, LineCap, LineJoin, Path, Stroke};
@@ -15,13 +15,13 @@ use iced::{Color, Element, Event, Length, Point, Rectangle, Renderer, Size, Vect
 
 use super::*;
 
-/// Duration of each per-sample render-lane slide-in; finite so the lane parks
-/// between 1 Hz samples instead of polling continuously.
-const SLIDE_DURATION: Duration = Duration::from_millis(120);
+/// Duration of each per-sample slide-in; finite so the window idles between
+/// 1 Hz samples instead of redrawing continuously.
+const SLIDE_DURATION: Duration = Duration::from_millis(133);
 
-/// Discrete eased steps across [`SLIDE_DURATION`] (25 FPS instantaneous while
-/// sliding, 0 FPS for the remaining 880 ms of each second).
-const SLIDE_STEPS: u32 = 3;
+/// Discrete eased steps across [`SLIDE_DURATION`], one per 60 Hz frame, so the
+/// redraw count stays the same on faster displays.
+const SLIDE_STEPS: u32 = 8;
 
 const CURVE_STEPS: usize = 8;
 const EDGE_WIDTH: f32 = 2.0;
@@ -102,7 +102,6 @@ struct State {
     published: Option<Instant>,
     slide_started: Option<Instant>,
     slide_step_px: f32,
-    generation: u64,
     frame_at: Option<Instant>,
     reduced: Cell<bool>,
     plot_width: Cell<f32>,
@@ -189,39 +188,15 @@ fn slide_offset(started_at: Instant, step_px: f32, now: Instant) -> f32 {
     step_px * (1.0 - progress)
 }
 
-fn build_slide_animation(
-    node: NodeId,
-    started_at: Instant,
-    step_px: f32,
-    generation: u64,
-) -> Option<TrackAnimation> {
-    if !step_px.is_finite() || step_px < 1.0 {
+/// When the slide reaches its next step, or `None` once it has settled.
+fn next_slide_step(started_at: Instant, now: Instant) -> Option<Instant> {
+    let elapsed = now.saturating_duration_since(started_at);
+    if elapsed >= SLIDE_DURATION {
         return None;
     }
-    let track_at = |x: f32| Track {
-        translation: Vector::new(x, 0.0),
-        ..Track::identity(node)
-    };
-    let mut keyframes = Vec::with_capacity((SLIDE_STEPS as usize) * 2 + 2);
-    let mut held = track_at(step_px);
-    keyframes.push((0.0, held));
-    for step in 1..SLIDE_STEPS {
-        let at = step as f32 / SLIDE_STEPS as f32;
-        let hold_before = (at - f32::EPSILON.max(at * 1e-6)).max(0.0);
-        keyframes.push((hold_before, held));
-        let next = track_at(step_px * (1.0 - ease_slide(at)));
-        keyframes.push((at, next));
-        held = next;
-    }
-    keyframes.push((1.0 - 1e-5, held));
-    keyframes.push((1.0, track_at(0.0)));
-    Some(TrackAnimation {
-        node,
-        start: started_at,
-        duration: SLIDE_DURATION,
-        keyframes,
-        generation,
-    })
+    let frac = elapsed.as_secs_f64() / SLIDE_DURATION.as_secs_f64();
+    let next = (frac * f64::from(SLIDE_STEPS)).floor() as u32 + 1;
+    Some(started_at + SLIDE_DURATION * next / SLIDE_STEPS)
 }
 
 fn area_fill(color: Color, edge: &[Point], baseline: f32) -> canvas::Fill {
@@ -319,7 +294,6 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
             published: None,
             slide_started: None,
             slide_step_px: 0.0,
-            generation: 0,
             frame_at: None,
             reduced: Cell::new(false),
             plot_width: Cell::new(0.0),
@@ -374,7 +348,6 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
             if had_previous {
                 let step_px = self.step_px(state.plot_width.get());
                 if step_px >= 1.0 {
-                    state.generation = state.generation.wrapping_add(1);
                     state.slide_started = Some(*now);
                     state.slide_step_px = step_px;
                 } else {
@@ -395,15 +368,10 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
         if state.recorded.get() != Some(self.sampled_at) {
             shell.request_redraw();
         }
-        let offset = slide_offset(started_at, state.slide_step_px, *now);
-        shell.publish_track(Track {
-            translation: Vector::new(offset, 0.0),
-            ..Track::identity(state.node)
-        });
-        if let Some(animation) =
-            build_slide_animation(state.node, started_at, state.slide_step_px, state.generation)
-        {
-            shell.publish_track_animation(animation);
+        // Each step is a full window redraw: replayed track motion is committed
+        // without damage for this node, so the compositor never shows it.
+        if let Some(next) = next_slide_step(started_at, *now) {
+            shell.request_redraw_at(iced::window::RedrawRequest::At(next));
         }
     }
 
@@ -491,47 +459,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slide_animation_is_finite_and_lands_at_zero() {
+    fn slide_steps_are_bounded_and_land_at_zero() {
         let start = Instant::now();
-        let node = NodeId(42);
-        let anim = build_slide_animation(node, start, 12.0, 1)
-            .expect("visible step must produce a slide animation");
-
-        assert_eq!(anim.duration, SLIDE_DURATION, "duration must stay bounded");
+        let mut at = start;
+        let mut offsets = vec![slide_offset(start, 12.0, at)];
+        let mut steps = 0;
+        while let Some(next) = next_slide_step(start, at) {
+            assert!(next > at, "each step must advance in time");
+            at = next;
+            offsets.push(slide_offset(start, 12.0, at));
+            steps += 1;
+        }
+        assert_eq!(
+            steps, SLIDE_STEPS,
+            "one redraw per step, independent of refresh rate"
+        );
+        assert_eq!(
+            offsets.first(),
+            Some(&12.0),
+            "slide starts one interval to the right"
+        );
+        assert_eq!(offsets.last(), Some(&0.0), "slide settles at zero offset");
         assert!(
-            anim.keyframes.len() <= 16,
-            "stepped slide should emit a compact keyframe table"
-        );
-        assert_eq!(
-            anim.keyframes.first().map(|(t, tr)| (*t, tr.translation.x)),
-            Some((0.0, 12.0)),
-            "slide starts shifted right by one sample interval"
-        );
-        assert_eq!(
-            anim.keyframes.last().map(|(t, tr)| (*t, tr.translation.x)),
-            Some((1.0, 0.0)),
-            "slide settles at resting zero offset"
-        );
-        assert!(
-            anim.keyframes
-                .windows(2)
-                .all(|pair| pair[0].0 < pair[1].0 && pair[0].1.translation.x >= pair[1].1.translation.x),
-            "keyframes must advance monotonically toward zero"
-        );
-        assert_eq!(
-            slide_offset(start, 12.0, start + SLIDE_DURATION),
-            0.0,
-            "offset must rest at zero once slide duration elapses"
+            offsets.windows(2).all(|pair| pair[0] > pair[1]),
+            "every step moves the chart toward rest"
         );
     }
 
     #[test]
-    fn subpixel_step_produces_no_animation() {
+    fn subpixel_step_does_not_slide() {
         let start = Instant::now();
-        assert!(
-            build_slide_animation(NodeId(7), start, 0.5, 1).is_none(),
-            "sub-pixel steps must not wake the render lane"
-        );
         assert_eq!(
             slide_offset(start, 0.5, start),
             0.0,
