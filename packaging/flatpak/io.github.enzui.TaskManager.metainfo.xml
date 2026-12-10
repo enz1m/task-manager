@@ -21,6 +21,9 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.14" date="2026-12-10">
+      <description><p>Interface and accessibility improvements.</p></description>
+    </release>
     <release version="0.1.13" date="2026-12-06">
       <description><p>Live performance graphs use much less power and slide smoothly as new values arrive. A French caption now uses the correct singular form.</p></description>
     </release>
