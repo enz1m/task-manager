@@ -279,11 +279,14 @@ fn meter_bar<'a>(
     let mut tokens = ProgressBarTokens::from_palette(palette);
     tokens.track = palette.surface_selected;
     // Sidebar resource meters step with the 1 Hz sparklines and value text.
-    enz_progress_bar_sampled(fraction.into())
+    // The resource name and reading are already adjacent text. Exposing a
+    // second progress object makes screen readers announce every sample.
+    let bar = enz_progress_bar_sampled(fraction.into())
         .animated(false)
         .fill_color(accent)
         .bar_height(METER_HEIGHT)
         .bar_radius(2.0)
         .tokens(tokens)
-        .into_element()
+        .into_element();
+    enzui_widgets::decorative::decorative(bar).into()
 }

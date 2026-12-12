@@ -331,7 +331,8 @@ fn core_cell<'a>(
                 reading,
             ]
             .mirrored(crate::i18n::rtl()),
-            bar,
+            // The processor number and reading above are the accessible value.
+            enzui_widgets::decorative::decorative(bar),
         ]
         // The 3 px label-to-meter gap lies between spacing rungs.
         .spacing(3),
