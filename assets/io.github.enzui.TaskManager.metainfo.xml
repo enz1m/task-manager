@@ -27,6 +27,9 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.15" date="2026-12-12">
+      <description><p>Opens faster and uses less memory.</p></description>
+    </release>
     <release version="0.1.14" date="2026-12-10">
       <description><p>Interface and accessibility improvements.</p></description>
     </release>
