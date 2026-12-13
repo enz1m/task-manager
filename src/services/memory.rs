@@ -78,11 +78,6 @@ impl MemoryReading {
         self.ram
     }
 
-    #[cfg(test)]
-    pub(crate) fn swap(self) -> Option<MemoryUsage> {
-        self.swap
-    }
-
     pub(crate) fn summary(self) -> String {
         self.ram.map_or_else(
             || "Memory unavailable".to_owned(),

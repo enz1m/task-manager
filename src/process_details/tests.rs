@@ -1,13 +1,7 @@
 use super::*;
-use crate::App;
-use crate::collection::{Collected, Event, SourceKind, Stamp, Terminal};
-use crate::message::Message;
-use crate::model::{Model, Page};
-use crate::services::{ProcessData, SampleScope, Snapshot};
+use crate::services::ProcessData;
 use enzui_test_support::test_scratch::ScratchDir;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, mpsc};
 
 struct Fixture {
     root: ScratchDir,
@@ -60,67 +54,6 @@ fn row(start_time_ticks: u64, uid: u32) -> ProcessData {
         name: "fixture".into(),
         kind: "System".into(),
         ..Default::default()
-    }
-}
-
-fn snapshot(processes: Vec<ProcessData>) -> Snapshot {
-    Snapshot {
-        processes,
-        ..Default::default()
-    }
-}
-
-fn app(collect: Arc<Collector>) -> App {
-    let mut app = crate::tests::app_on_page(Page::Processes);
-    app.model = Model::from_snapshot(snapshot(vec![row(100, 1000)]));
-    app.model.select_page(Page::Processes);
-    app.model.process_details.collect = collect;
-    let mut owner = crate::collection::Collections::with_collector(Arc::new(|_, _, _| {
-        Err("fixture has no further snapshot".into())
-    }));
-    owner.painted = true;
-    app.model.collections = Some(owner);
-    app
-}
-
-fn replace_snapshot(app: &mut App, rows: Vec<ProcessData>) {
-    let intent = app
-        .model
-        .collections
-        .as_mut()
-        .unwrap()
-        .request(SourceKind::Refresh, SampleScope::ALL)
-        .unwrap();
-    app.apply_collection_event(Event::Snapshot(
-        intent,
-        Stamp {
-            source: SourceKind::Refresh,
-            generation: intent.generation,
-            captured_at: Instant::now(),
-            terminal: Terminal::Current,
-        },
-        Ok(Collected::fixture(
-            snapshot(rows),
-            intent.scope,
-            intent.generation,
-        )),
-    ));
-}
-
-fn settle(app: &mut App) {
-    let deadline = Instant::now() + Duration::from_secs(4);
-    loop {
-        let _ = app.update(Message::CollectionWake);
-        if app.model.process_details.reading.is_some() && app.model.process_details.flight.is_none()
-        {
-            return;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "detail route did not settle: {:?}",
-            app.model.process_details
-        );
-        std::thread::sleep(Duration::from_millis(5));
     }
 }
 

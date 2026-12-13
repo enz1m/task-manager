@@ -529,8 +529,4 @@ pub(crate) fn notices(
 mod tests;
 
 #[cfg(test)]
-impl Owner {
-    pub(crate) fn is_busy(&self) -> bool {
-        self.flight.is_some() || self.needs_wake()
-    }
-}
+impl Owner {}

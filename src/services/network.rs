@@ -144,16 +144,6 @@ pub(crate) struct NetworkReading {
     capacity: Capacity,
 }
 impl NetworkReading {
-    #[cfg(test)]
-    pub(crate) fn tx_rate_kbps(&self) -> Option<i32> {
-        self.tx.map(|rate| rate.kbps)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn rx_rate_kbps(&self) -> Option<i32> {
-        self.rx.map(|rate| rate.kbps)
-    }
-
     pub(crate) fn resource_id(&self) -> String {
         format!("network_{}", self.name)
     }

@@ -152,11 +152,6 @@ impl DiskCapacity {
             used_percent,
         })
     }
-
-    #[cfg(test)]
-    pub(crate) fn used_percent(self) -> i32 {
-        self.used_percent
-    }
 }
 
 /// Current root identity, activity and capacity have independent validity.
@@ -171,10 +166,6 @@ pub(crate) struct DiskReading {
 impl DiskReading {
     pub(crate) fn activity(&self) -> Option<DiskActivity> {
         self.activity
-    }
-    #[cfg(test)]
-    pub(crate) fn capacity(&self) -> Option<DiskCapacity> {
-        self.capacity
     }
     pub(crate) fn device(&self) -> Option<&str> {
         self.identity

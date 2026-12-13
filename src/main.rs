@@ -1,3 +1,5 @@
+//! Task Manager displays system activity and manages local processes.
+
 #![deny(unconditional_recursion)]
 
 #[cfg(test)]
