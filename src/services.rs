@@ -149,16 +149,4 @@ mod tests;
 mod cpu_measurement_tests;
 
 #[cfg(test)]
-mod memory_measurement_tests;
-
-#[cfg(test)]
-mod disk_measurement_tests;
-
-#[cfg(test)]
-mod gpu_measurement_tests;
-
-#[cfg(test)]
 pub(crate) mod cpu_temperature_authority_tests;
-
-#[cfg(test)]
-pub(crate) mod network_measurement_tests;

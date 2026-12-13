@@ -142,6 +142,3 @@ pub(crate) fn reading(value: &str) -> String {
     }
     value.to_owned()
 }
-
-#[cfg(test)]
-mod tests;

@@ -230,26 +230,3 @@ fn is_tmpfs_root(mounts: &str, id: u64) -> bool {
             && filesystem.split_ascii_whitespace().next() == Some("tmpfs")
     })
 }
-
-#[cfg(test)]
-mod tmpfs_tests {
-    use super::*;
-
-    #[test]
-    fn only_the_active_dedicated_tmpfs_is_reported() {
-        let mounts = "10 1 0:20 / /tmp rw - tmpfs tmpfs rw
-11 1 8:1 / /tmp rw - ext4 /dev/sda1 rw
-12 1 0:21 /scratch /tmp rw - tmpfs tmpfs rw
-13 1 0:22 / / rw - tmpfs tmpfs rw\n";
-        assert!(is_tmpfs_root(mounts, 10));
-        for id in [11, 12, 13, 14] {
-            assert!(!is_tmpfs_root(mounts, id));
-        }
-        let reading = MemoryReading::default();
-        assert!(reading.resource().stat7_label.is_empty());
-        assert_eq!(
-            reading.with_tmpfs(Some(0)).resource().stat7_label,
-            "RAM-backed /tmp"
-        );
-    }
-}

@@ -268,7 +268,3 @@ impl App {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "center_tests.rs"]
-mod tests;

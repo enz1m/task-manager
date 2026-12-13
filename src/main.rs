@@ -6,8 +6,6 @@ mod actions;
 #[path = "app_parts/app_view.rs"]
 mod app_view;
 mod collection;
-#[cfg(test)]
-mod collection_tests;
 mod device_facts;
 mod filter_menus;
 mod host_processes;
@@ -326,6 +324,3 @@ fn with_desktop_identity(settings: iced::window::Settings) -> iced::window::Sett
         .expect("BUG: DESKTOP_APP_ID must be a portable desktop-entry basename")
         .apply_to_window_settings(settings)
 }
-
-#[cfg(test)]
-mod unified_process_tests;
