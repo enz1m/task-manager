@@ -127,7 +127,7 @@ fn parse_client(text: &str, pci_slot: &str) -> Option<(u64, Client)> {
                     "drm-cycles" => counters[index].busy = decimal(value),
                     "drm-total-cycles" => counters[index].total = decimal(value),
                     "drm-engine-capacity" => {
-                        counters[index].capacity = Some(decimal(value).unwrap_or(0))
+                        counters[index].capacity = Some(decimal(value).unwrap_or(0));
                     }
                     _ => {}
                 }
