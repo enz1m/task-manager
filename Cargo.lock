@@ -3828,7 +3828,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "task-manager-app"
+name = "enzim-task-manager"
 version = "0.1.17"
 dependencies = [
  "enzui-activity",

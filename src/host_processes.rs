@@ -128,7 +128,7 @@ impl Paths {
             .arg("--inhibit-cache")
             .arg("--library-path")
             .arg(library_dir)
-            .arg(self.app.join("bin/task-manager-app"))
+            .arg(self.app.join("bin/enzim-task-manager"))
             .arg(HELPER_ARGUMENT);
         Ok(command)
     }

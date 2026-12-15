@@ -62,7 +62,7 @@ pub(crate) const SEARCH_PLACEHOLDER: &str = "Search name, PID or user\u{2026}";
 pub(crate) const SERVICES_SEARCH_PLACEHOLDER: &str = "Search name or description\u{2026}";
 
 pub(crate) fn search_field_id() -> iced::advanced::widget::Id {
-    iced::advanced::widget::Id::new("task-manager-app.search.query")
+    iced::advanced::widget::Id::new("enzim-task-manager.search.query")
 }
 
 pub(crate) fn search_focus_operations<T>(
@@ -104,7 +104,7 @@ fn main() -> iced::Result {
         }
         return Ok(());
     }
-    enzui_core::crash_report::CrashReporter::for_app("task-manager-app", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app("enzim-task-manager", env!("CARGO_PKG_VERSION"));
     services::seed_startup_cpu_baseline();
     let _ = enzui_widgets::monospace_fallback::install_monospace_fallback();
 

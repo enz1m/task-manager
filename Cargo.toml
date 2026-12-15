@@ -1,6 +1,6 @@
 [package]
 repository = "https://github.com/enz1m/task-manager"
-name = "task-manager-app"
+name = "enzim-task-manager"
 version = "0.1.17"
 authors = ["enzUI contributors"]
 edition = "2024"

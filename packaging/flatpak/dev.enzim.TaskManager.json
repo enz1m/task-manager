@@ -7,7 +7,7 @@
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "task-manager-app",
+  "command": "enzim-task-manager",
   "finish-args": [
     "--socket=wayland",
     "--device=dri",
@@ -21,8 +21,8 @@
       "name": "task-manager",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin task-manager-app",
-        "install -Dm755 target/release/task-manager-app /app/bin/task-manager-app",
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-task-manager",
+        "install -Dm755 target/release/enzim-task-manager /app/bin/enzim-task-manager",
         "install -Dm644 assets/dev.enzim.TaskManager.desktop /app/share/applications/dev.enzim.TaskManager.desktop",
         "install -Dm644 packaging/flatpak/dev.enzim.TaskManager.metainfo.xml /app/share/metainfo/dev.enzim.TaskManager.metainfo.xml",
         "install -Dm644 assets/dev.enzim.TaskManager.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.TaskManager.svg",

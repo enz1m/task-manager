@@ -186,7 +186,7 @@ impl App {
         };
         match CenterHost::spawn(provision, metadata(), registry()) {
             Ok(host) => self.center = Some(host),
-            Err(error) => eprintln!("task-manager-app: center connector disabled: {error}"),
+            Err(error) => eprintln!("enzim-task-manager: center connector disabled: {error}"),
         }
     }
 

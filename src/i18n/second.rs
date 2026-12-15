@@ -280,7 +280,7 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("Zen Browser", "tm-zen-browser-12121e"),
     ("Zombie", "tm-zombie-4c876e"),
     (
-        "[CAPTURE_READY] task-manager-app",
+        "[CAPTURE_READY] enzim-task-manager",
         "tm-capture-ready-task-manager-app-1ba468",
     ),
     ("a dependency job for ", "tm-a-dependency-job-for-eb45d5"),

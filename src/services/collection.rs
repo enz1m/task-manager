@@ -182,7 +182,7 @@ fn is_task_manager(command: &str) -> bool {
     command.split_whitespace().any(|arg| {
         Path::new(arg)
             .file_name()
-            .is_some_and(|name| name == "task-manager-app")
+            .is_some_and(|name| name == "enzim-task-manager")
     })
 }
 

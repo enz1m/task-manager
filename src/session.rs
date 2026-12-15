@@ -114,7 +114,7 @@ pub(crate) fn state_path() -> Option<std::path::PathBuf> {
     use enzui_core::persist::{PersistenceKind, XdgResolver};
 
     XdgResolver::from_env()
-        .resolve(PersistenceKind::State, "task-manager-app", FILE_NAME)
+        .resolve(PersistenceKind::State, "enzim-task-manager", FILE_NAME)
         .ok()
         .flatten()
 }

@@ -12,7 +12,7 @@ impl App {
                 .is_some_and(super::collection::Collections::is_idle)
             && !READY.swap(true, std::sync::atomic::Ordering::Relaxed)
         {
-            eprintln!("[CAPTURE_READY] task-manager-app");
+            eprintln!("[CAPTURE_READY] enzim-task-manager");
         }
 
         let model = &self.model;
