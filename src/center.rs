@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use super::*;
 
 #[cfg(not(test))]
-pub(crate) const CENTER_APP_ID: &str = "io.github.enzui.TaskManager";
+pub(crate) const CENTER_APP_ID: &str = "dev.enzim.TaskManager";
 #[cfg(not(test))]
 pub(crate) const LIST_LIMIT_MAX: usize = 100;
 

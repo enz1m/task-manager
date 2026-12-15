@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.17 — 2026-12-15
+
+- The app ID is now dev.enzim.TaskManager.
+
 ## 0.1.9 — 2026-12-02
 
 - Scroll the process table on a touch screen.

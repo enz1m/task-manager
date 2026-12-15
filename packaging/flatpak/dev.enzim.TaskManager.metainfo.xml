@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <component type="desktop-application">
-  <id>io.github.enzui.TaskManager</id>
+  <id>dev.enzim.TaskManager</id>
   <name>Task Manager</name>
   <name xml:lang="fr">Gestionnaire des tâches</name>
   <name xml:lang="ar">مدير المهام</name>
@@ -13,20 +13,15 @@
     <name>enzUI contributors</name>
   </developer>
   <description>
-    <p>Task Manager monitors CPU, memory, disk, GPU and network utilization with
-       live graphs and per-logical-core breakdowns. It lists running processes
-       and systemd services with sortable tables, search filtering, and a detail
-       inspector.</p>
-    <p>Processes can be ended (SIGTERM) or force-killed (SIGKILL) through a
-       confirmation dialog. Protected system processes and services are guarded
-       from accidental termination. Service logs are viewable from the journal.</p>
+    <p>Inspect CPU, memory, and other resource measurements. Inside Flatpak, the process list is limited to the application sandbox and host service management is unavailable.</p>
   </description>
-  <launchable type="desktop-id">io.github.enzui.TaskManager.desktop</launchable>
+  <launchable type="desktop-id">dev.enzim.TaskManager.desktop</launchable>
   <provides>
     <binary>task-manager-app</binary>
   </provides>
-  <content_rating type="oars-1.1"/>
+  <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.17" date="2026-12-15"><description><p>The app ID is now dev.enzim.TaskManager.</p></description></release>
     <release version="0.1.16" date="2026-12-12">
       <description><p>Screen readers no longer announce live utilization readings as progress. Scrolling long lists reuses the rows already on screen, software rendering skips hidden work, and keyboard focus stays visible on selected rows and highlighted cards.</p></description>
     </release>
@@ -66,6 +61,19 @@
     <release version="0.1.3" date="2026-11-28">
       <description><p>Start CPU sampling when Task Manager opens and show the system-on-chip name when CPU identification is generic.</p></description>
     </release>
-    <release version="0.1.0" date="2026-09-27"/>
+    <release version="0.1.1" date="2026-11-23">
+      <description>
+        <p>Task Manager is available on enzim Apps. The Flatpak shows resource measurements and processes inside its sandbox.</p>
+        <p>The storage view identifies temporary storage that uses memory. Performance charts pause their animations in the background.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-09-27" />
   </releases>
+  <url type="homepage">https://github.com/enz1m/task-manager</url>
+  <url type="bugtracker">https://github.com/enz1m/task-manager/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/9dafec352f15e5279841579dbff18d6b06a99854/docs/screenshots/basic-dark.png</image>
+    </screenshot>
+  </screenshots>
 </component>

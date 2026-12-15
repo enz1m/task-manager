@@ -319,7 +319,7 @@ fn process_action_of(action: &PendingAction) -> Option<services::ProcessAction> 
 #[cfg(test)]
 mod tests;
 
-const DESKTOP_APP_ID: &str = "io.github.enzui.TaskManager";
+const DESKTOP_APP_ID: &str = "dev.enzim.TaskManager";
 
 fn with_desktop_identity(settings: iced::window::Settings) -> iced::window::Settings {
     enzui_widgets::app_shell::DesktopApplicationIdentity::new(DESKTOP_APP_ID)

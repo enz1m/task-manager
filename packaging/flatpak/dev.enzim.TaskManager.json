@@ -1,5 +1,5 @@
 {
-  "app-id": "io.github.enzui.TaskManager",
+  "app-id": "dev.enzim.TaskManager",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
   "runtime-version": "25.08",
@@ -23,10 +23,10 @@
       "build-commands": [
         "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin task-manager-app",
         "install -Dm755 target/release/task-manager-app /app/bin/task-manager-app",
-        "install -Dm644 assets/io.github.enzui.TaskManager.desktop /app/share/applications/io.github.enzui.TaskManager.desktop",
-        "install -Dm644 packaging/flatpak/io.github.enzui.TaskManager.metainfo.xml /app/share/metainfo/io.github.enzui.TaskManager.metainfo.xml",
-        "install -Dm644 assets/io.github.enzui.TaskManager.svg /app/share/icons/hicolor/scalable/apps/io.github.enzui.TaskManager.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.github.enzui.TaskManager/LICENSE"
+        "install -Dm644 assets/dev.enzim.TaskManager.desktop /app/share/applications/dev.enzim.TaskManager.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.TaskManager.metainfo.xml /app/share/metainfo/dev.enzim.TaskManager.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.TaskManager.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.TaskManager.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.TaskManager/LICENSE"
       ],
       "sources": [
         {
@@ -37,8 +37,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.16/task-manager-cargo-vendor-0.1.16.tar.xz",
-          "sha256": "d4fad43ff32d062c35a23e0b0cc28dc14650daa98c7d802170a1d98cc0c4facd",
+          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.17/task-manager-cargo-vendor-0.1.17.tar.xz",
+          "sha256": "c15119438b9032975efdaedf3a0ab3ed4fe0f9cd93dd6d2c97d85b8cdbb41999",
           "strip-components": 1
         },
         {
