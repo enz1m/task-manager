@@ -104,7 +104,10 @@ fn main() -> iced::Result {
         }
         return Ok(());
     }
-    enzui_core::crash_report::CrashReporter::for_app("enzim-task-manager", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app(
+        "enzim-task-manager",
+        env!("CARGO_PKG_VERSION"),
+    );
     services::seed_startup_cpu_baseline();
     let _ = enzui_widgets::monospace_fallback::install_monospace_fallback();
 
