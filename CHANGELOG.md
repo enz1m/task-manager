@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.18 — 2026-12-16
+
+- The app command is now enzim-task-manager, and integration with the desktop uses the dev.enzim service names.
+
 ## 0.1.17 — 2026-12-15
 
 - The app ID is now dev.enzim.TaskManager.
