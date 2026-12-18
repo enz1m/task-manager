@@ -75,6 +75,9 @@ Used and can overlap other accounting. They do not form a partition of RAM.
   shared contribution per region. Distinct shared buffers and unreadable
   clients can be missed. GTT allocations may include evictable pages.
   Changes of source start a new graphics trace.
+- Xe utilization checks known clients and newly observed processes each
+  tick. A full scan every five seconds finds new descriptors in processes
+  that were already running. A utilization delta needs two readings.
 - Temporary files count allocated blocks on distinct tmpfs mounts at
   `/tmp`, `/dev/shm`, `/run/user` and numeric user runtime directories.
   When swap is in use, some blocks may be on disk.

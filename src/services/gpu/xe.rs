@@ -1,5 +1,6 @@
 use super::{FrequencyProxy, GpuBusy, decimal, read_frequency};
-use std::collections::BTreeMap;
+use crate::services::ProcessData;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -16,6 +17,7 @@ struct Engine {
 
 #[derive(Default)]
 pub(crate) struct XeCollector {
+    processes: HashMap<u32, u64>,
     pci_slot: String,
     clients: BTreeMap<u64, Client>,
     descriptors: BTreeMap<(String, u64), PathBuf>,
@@ -26,14 +28,39 @@ pub(crate) struct XeCollector {
 }
 
 impl XeCollector {
+    pub(crate) fn new_processes(&mut self, rows: &[ProcessData]) -> Option<Vec<u32>> {
+        let mut current = HashMap::with_capacity(rows.len());
+        let mut new = Vec::new();
+        for row in rows {
+            let Ok(pid) = row.pid.parse::<u32>() else {
+                continue;
+            };
+            if self.processes.get(&pid) != Some(&row.start_time_ticks) {
+                new.push(pid);
+            }
+            current.insert(pid, row.start_time_ticks);
+        }
+        self.processes = current;
+        // A launch burst must fit the host worker's bounded packet. None requests a full scan.
+        (new.len() <= 64).then_some(new)
+    }
+
     pub(crate) fn collect(
         &mut self,
         proc_root: &Path,
         pci_slot: &str,
         memory: bool,
         cycles: bool,
+        new_pids: Option<&[u32]>,
     ) -> (Option<GpuBusy>, Option<u64>) {
-        self.collect_at(proc_root, pci_slot, memory, cycles, Instant::now())
+        self.collect_at(
+            proc_root,
+            pci_slot,
+            memory,
+            cycles,
+            new_pids,
+            Instant::now(),
+        )
     }
 
     fn collect_at(
@@ -42,6 +69,7 @@ impl XeCollector {
         pci_slot: &str,
         memory: bool,
         cycles: bool,
+        new_pids: Option<&[u32]>,
         now: Instant,
     ) -> (Option<GpuBusy>, Option<u64>) {
         if self.pci_slot != pci_slot || self.memory != memory || self.cycles != cycles {
@@ -51,9 +79,10 @@ impl XeCollector {
             self.cycles = cycles;
             pci_slot.clone_into(&mut self.pci_slot);
         }
-        let discover = self
-            .discovered
-            .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(5));
+        let discover = new_pids.is_none()
+            || self
+                .discovered
+                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(5));
         if !discover && !cycles {
             return (None, self.ram.estimate());
         }
@@ -89,6 +118,9 @@ impl XeCollector {
             for (key, path) in &self.descriptors {
                 observe(path.clone(), Some(key));
             }
+            for pid in new_pids.unwrap_or_default() {
+                discover_process(&proc_root.join(pid.to_string()), |path| observe(path, None));
+            }
         }
         self.descriptors = descriptors;
         self.ram = ram;
@@ -123,13 +155,17 @@ fn discover_drm(root: &Path, mut visit: impl FnMut(PathBuf)) {
         if process.file_name().to_str().and_then(decimal).is_none() {
             continue;
         }
-        let Ok(fds) = fs::read_dir(process.path().join("fd")) else {
-            continue;
-        };
-        for fd in fds.flatten() {
-            if fs::read_link(fd.path()).is_ok_and(|target| target.starts_with("/dev/dri")) {
-                visit(process.path().join("fdinfo").join(fd.file_name()));
-            }
+        discover_process(&process.path(), &mut visit);
+    }
+}
+
+fn discover_process(process: &Path, mut visit: impl FnMut(PathBuf)) {
+    let Ok(fds) = fs::read_dir(process.join("fd")) else {
+        return;
+    };
+    for fd in fds.flatten() {
+        if fs::read_link(fd.path()).is_ok_and(|target| target.starts_with("/dev/dri")) {
+            visit(process.join("fdinfo").join(fd.file_name()));
         }
     }
 }
@@ -248,7 +284,9 @@ mod tests {
         let mut collector = XeCollector::default();
         let now = Instant::now();
         assert_eq!(
-            collector.collect_at(&root, slot, true, false, now).1,
+            collector
+                .collect_at(&root, slot, true, false, Some(&[]), now)
+                .1,
             Some(128 * 1024)
         );
         assert_eq!(collector.descriptors.len(), 1);
@@ -265,17 +303,84 @@ mod tests {
         }
         assert_eq!(
             collector
-                .collect_at(&root, slot, true, false, now + Duration::from_secs(4))
+                .collect_at(
+                    &root,
+                    slot,
+                    true,
+                    false,
+                    Some(&[]),
+                    now + Duration::from_secs(4)
+                )
                 .1,
             Some(128 * 1024)
         );
         assert_eq!(
             collector
-                .collect_at(&root, slot, true, false, now + Duration::from_secs(5))
+                .collect_at(
+                    &root,
+                    slot,
+                    true,
+                    false,
+                    Some(&[]),
+                    now + Duration::from_secs(5)
+                )
                 .1,
             None
         );
         assert!(collector.descriptors.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn short_lived_xe_client_contributes_between_full_scans() -> std::io::Result<()> {
+        let scratch = ScratchDir::new_restricted("xe-discovery");
+        let root = scratch.join("proc");
+        let slot = "0000:03:00.0";
+        let write = |pid: u32, busy, total| -> std::io::Result<()> {
+            let dir = root.join(pid.to_string());
+            fs::create_dir_all(dir.join("fd"))?;
+            fs::create_dir_all(dir.join("fdinfo"))?;
+            if !dir.join("fd/4").is_symlink() {
+                symlink("/dev/dri/renderD129", dir.join("fd/4"))?;
+            }
+            fs::write(
+                dir.join("fdinfo/4"),
+                format!(
+                    "drm-driver: xe\ndrm-pdev: {slot}\ndrm-client-id: {pid}\ndrm-cycles-rcs: {busy}\ndrm-total-cycles-rcs: {total}"
+                ),
+            )
+        };
+        let row = |pid: &str, start| ProcessData {
+            pid: pid.to_owned(),
+            start_time_ticks: start,
+            ..Default::default()
+        };
+        let mut collector = XeCollector::default();
+        let now = Instant::now();
+        let mut sample = |second, rows: &[ProcessData]| -> std::io::Result<Option<i32>> {
+            write(11, 0, second * 100)?;
+            let new = collector.new_processes(rows);
+            Ok(collector
+                .collect_at(
+                    &root,
+                    slot,
+                    false,
+                    true,
+                    new.as_deref(),
+                    now + Duration::from_secs(second),
+                )
+                .0
+                .map(GpuBusy::percent))
+        };
+        assert_eq!(sample(0, &[row("11", 1)])?, None);
+        write(22, 0, 100)?;
+        assert_eq!(sample(1, &[row("11", 1), row("22", 2)])?, Some(0));
+        write(22, 75, 200)?;
+        assert_eq!(sample(2, &[row("11", 1), row("22", 2)])?, Some(75));
+        fs::remove_file(root.join("22/fdinfo/4"))?;
+        assert_eq!(sample(3, &[row("11", 1)])?, Some(0));
+        assert_eq!(collector.discovered, Some(now));
+        assert_eq!(collector.new_processes(&[row("11", 5)]), Some(vec![11]));
         Ok(())
     }
 }

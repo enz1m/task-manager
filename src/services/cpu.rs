@@ -201,15 +201,30 @@ pub(crate) fn collect_thread_total() -> u64 {
     total
 }
 
-pub(crate) fn gpu_summary(token: &CancelToken, active_counter: bool) -> GpuReading {
+pub(crate) fn gpu_summary(
+    token: &CancelToken,
+    active_counter: bool,
+    processes: &[ProcessData],
+) -> GpuReading {
     collect_gpu(|collector, drm| {
-        if crate::host_processes::in_flatpak() {
-            collector.collect_with(drm, active_counter, |_, slot, memory, cycles| {
-                crate::host_processes::drm_sample(slot, memory, cycles, token)
-            })
-        } else {
-            collector.collect_in(drm, active_counter)
-        }
+        collector.collect_with(drm, active_counter, |xe, slot, memory, cycles| {
+            let new_pids = if cycles {
+                xe.new_processes(processes)
+            } else {
+                Some(Vec::new())
+            };
+            if crate::host_processes::in_flatpak() {
+                crate::host_processes::drm_sample(slot, memory, cycles, new_pids, token)
+            } else {
+                xe.collect(
+                    Path::new("/proc"),
+                    slot,
+                    memory,
+                    cycles,
+                    new_pids.as_deref(),
+                )
+            }
+        })
     })
 }
 

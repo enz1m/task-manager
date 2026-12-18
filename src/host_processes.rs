@@ -26,6 +26,7 @@ enum Request {
         slot: String,
         memory: bool,
         cycles: bool,
+        new_pids: Option<Vec<u32>>,
     },
     TemporaryStorage,
     Details(ProcessTarget),
@@ -315,6 +316,7 @@ pub(crate) fn drm_sample(
     slot: &str,
     memory: bool,
     cycles: bool,
+    new_pids: Option<Vec<u32>>,
     token: &CancelToken,
 ) -> (Option<GpuBusy>, Option<u64>) {
     sample_with(
@@ -322,6 +324,7 @@ pub(crate) fn drm_sample(
             slot: slot.to_owned(),
             memory,
             cycles,
+            new_pids,
         },
         token,
         |response| match response {
@@ -474,8 +477,15 @@ impl Worker {
                 slot,
                 memory,
                 cycles,
+                new_pids,
             } => {
-                let (busy, ram) = self.xe.collect(Path::new("/proc"), &slot, memory, cycles);
+                let (busy, ram) = self.xe.collect(
+                    Path::new("/proc"),
+                    &slot,
+                    memory,
+                    cycles,
+                    new_pids.as_deref(),
+                );
                 Response::DrmSample(busy.map(GpuBusy::percent), ram)
             }
             Request::Details(target) => {
@@ -560,7 +570,10 @@ mod tests {
     fn unavailable_worker_yields_no_memory_readings() {
         let token = CancelToken::new();
         token.cancel(enzui_core::cancellation::CancelCause::Cancelled);
-        assert_eq!(drm_sample("0000:00:02.0", true, true, &token), (None, None));
+        assert_eq!(
+            drm_sample("0000:00:02.0", true, true, None, &token),
+            (None, None)
+        );
         assert_eq!(temporary_storage(&token), None);
     }
 

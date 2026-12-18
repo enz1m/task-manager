@@ -288,12 +288,6 @@ const RC6_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(2
 impl GpuCollector {
     // Select the lowest numeric card initially, retaining its device identity
     // across enumeration changes instead of following a newly inserted card.
-    pub(super) fn collect_in(&mut self, root: &Path, active_counter: bool) -> GpuReading {
-        self.collect_with(root, active_counter, |collector, slot, memory, cycles| {
-            collector.collect(Path::new("/proc"), slot, memory, cycles)
-        })
-    }
-
     pub(super) fn collect_with(
         &mut self,
         root: &Path,

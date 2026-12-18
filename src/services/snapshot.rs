@@ -504,7 +504,7 @@ pub(crate) fn collect_snapshot_with_data(
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
     let memory = memory_summary();
-    let gpu = gpu_summary(token, memory.has_active_counter());
+    let gpu = gpu_summary(token, memory.has_active_counter(), &processes);
     let allocated = if crate::host_processes::in_flatpak() && gpu.integrated {
         crate::host_processes::temporary_storage(token)
     } else {
