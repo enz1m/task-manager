@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.20 — 2026-12-18
+
+- The memory graph separates reclaimable graphics memory from used RAM and shows graphics usage on supported GPUs.
+
 ## 0.1.19 — 2026-12-16
 
 - Screen readers can now see and read the app.

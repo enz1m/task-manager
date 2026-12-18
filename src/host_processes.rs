@@ -22,7 +22,13 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 #[derive(Deserialize, Serialize)]
 enum Request {
     Sample,
-    XeUtilization(String),
+    DrmSample {
+        slot: String,
+        memory: bool,
+        cycles: bool,
+        new_pids: Option<Vec<u32>>,
+    },
+    TemporaryStorage,
     Details(ProcessTarget),
     Pin(u32),
     Send(Signal),
@@ -50,7 +56,8 @@ struct Worker {
 #[derive(Deserialize, Serialize)]
 enum Response {
     Sample(Sample),
-    XeUtilization(Option<i32>),
+    DrmSample(Option<i32>, Option<u64>),
+    TemporaryStorage(Option<u64>),
     Details(Reading),
     Pinned(Result<PinIdentity, SignalFailure>),
     Sent(Result<(), SignalFailure>),
@@ -293,16 +300,41 @@ pub(crate) fn sample(token: &CancelToken) -> Option<Sample> {
     })
 }
 
-pub(crate) fn xe_utilization(slot: &str, token: &CancelToken) -> Option<GpuBusy> {
+pub(crate) fn temporary_storage(token: &CancelToken) -> Option<u64> {
     sample_with(
-        Request::XeUtilization(slot.to_owned()),
+        Request::TemporaryStorage,
         token,
         |response| match response {
-            Response::XeUtilization(percent) => Some(percent.and_then(GpuBusy::from_percent)),
+            Response::TemporaryStorage(bytes) => Some(bytes),
             _ => None,
         },
     )
     .flatten()
+}
+
+pub(crate) fn drm_sample(
+    slot: &str,
+    memory: bool,
+    cycles: bool,
+    new_pids: Option<Vec<u32>>,
+    token: &CancelToken,
+) -> (Option<GpuBusy>, Option<u64>) {
+    sample_with(
+        Request::DrmSample {
+            slot: slot.to_owned(),
+            memory,
+            cycles,
+            new_pids,
+        },
+        token,
+        |response| match response {
+            Response::DrmSample(percent, ram) => {
+                Some((percent.and_then(GpuBusy::from_percent), ram))
+            }
+            _ => None,
+        },
+    )
+    .unwrap_or_default()
 }
 
 fn sample_with<T>(
@@ -438,11 +470,24 @@ impl Worker {
                     threads: crate::services::collect_thread_total(),
                 })
             }
-            Request::XeUtilization(slot) => Response::XeUtilization(
-                self.xe
-                    .collect(Path::new("/proc"), &slot)
-                    .map(GpuBusy::percent),
-            ),
+            Request::TemporaryStorage => {
+                Response::TemporaryStorage(crate::services::tmpfs_allocated(true))
+            }
+            Request::DrmSample {
+                slot,
+                memory,
+                cycles,
+                new_pids,
+            } => {
+                let (busy, ram) = self.xe.collect(
+                    Path::new("/proc"),
+                    &slot,
+                    memory,
+                    cycles,
+                    new_pids.as_deref(),
+                );
+                Response::DrmSample(busy.map(GpuBusy::percent), ram)
+            }
             Request::Details(target) => {
                 Response::Details(process_details::collect_local(&target, &CancelToken::new()))
             }
@@ -519,6 +564,17 @@ mod tests {
         let mut output = Vec::new();
         assert!(write_packet(&mut output, &Request::Sample, 1).is_err());
         assert!(output.is_empty());
+    }
+
+    #[test]
+    fn unavailable_worker_yields_no_memory_readings() {
+        let token = CancelToken::new();
+        token.cancel(enzui_core::cancellation::CancelCause::Cancelled);
+        assert_eq!(
+            drm_sample("0000:00:02.0", true, true, None, &token),
+            (None, None)
+        );
+        assert_eq!(temporary_storage(&token), None);
     }
 
     #[test]

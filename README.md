@@ -59,6 +59,32 @@ Use `cargo build --release --locked` for an optimized binary.
 
 Task Manager does not register document formats. It reads Linux process and system information; destructive actions require an explicit user action.
 
+## Reading the memory graph
+
+Used is total RAM minus available RAM. Both lines use total RAM as their
+scale. On supported integrated GPUs, the second line shows active graphics
+memory when available. The reclaimable pool is shown separately and is
+excluded from the graphics line. These readings help explain
+Used and can overlap other accounting. They do not form a partition of RAM.
+
+- On integrated-only systems, Task Manager reads `GPUActive` and `GPUReclaim`
+  independently from Linux memory statistics. The reuse pool can shrink
+  under pressure.
+- Without an active counter or on mixed systems, the graphics estimate uses
+  GTT allocations on recognised AMD APUs and readable Intel DRM clients at
+  `0000:00:02.0`. It counts each client once and includes only the largest
+  shared contribution per region. Distinct shared buffers and unreadable
+  clients can be missed. GTT allocations may include evictable pages.
+  Changes of source start a new graphics trace.
+- Xe utilization checks known clients and newly observed processes each
+  tick. A full scan every five seconds finds new descriptors in processes
+  that were already running. A utilization delta needs two readings.
+- Temporary files count allocated blocks on distinct tmpfs mounts at
+  `/tmp`, `/dev/shm`, `/run/user` and numeric user runtime directories.
+  When swap is in use, some blocks may be on disk.
+- With no recognised integrated GPU, the page retains its original RAM,
+  swap and optional RAM-backed `/tmp` readings.
+
 ## Requirements and limits
 
 Sensor and GPU information depends on kernel/driver support and permissions. System services need systemd. Elevated actions follow the host authorization policy; unavailable values are shown rather than invented.

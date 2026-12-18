@@ -65,7 +65,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
     // unavailable sensor produces no row rather than `n/a` or `0 °C`.
     let facts = device_stats(model.device_facts(), &res);
     // Device facts consume full-width rows in the chart-height budget.
-    let (identity_rows, compact_stats) = stats_split(&res);
+    let (identity_rows, compact_stats) = stats_split(&res, width);
     let ncores = if res.id == "cpu" {
         model.snapshot().cpu_breakdown.cores.len()
     } else {
@@ -114,6 +114,11 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
     .into()
 }
 
+fn graphics_color(surface: Color, color: Color) -> Color {
+    // The line also crosses the translucent Used fill.
+    enzui_theme::Palette::brand_text_on_at(surface, color, 6.5)
+}
+
 pub(crate) fn resource_chart<'a>(
     model: &Model,
     theme: &EnzTheme,
@@ -124,6 +129,32 @@ pub(crate) fn resource_chart<'a>(
     let live = model.animate_samples();
     let chart_content = if res.id == "disk" {
         charts::live_disk_history_chart(history, chart_height, theme, model.epoch, live)
+    } else if let Some(graphics) = history.last().and_then(|point| point.graphics) {
+        let colors = ChartPalette::from_palette(&theme.palette);
+        let label = if graphics.source == crate::services::GraphicsSource::Active {
+            "Active graphics"
+        } else {
+            "Graphics estimate"
+        };
+        let legend = enz_chart_legend([
+            ChartLegendEntry::new(crate::i18n::display("Used"), colors.series_color(0)),
+            ChartLegendEntry::new(
+                crate::i18n::display(label),
+                graphics_color(theme.palette.surface, colors.series_color(1)),
+            ),
+        ])
+        .wrap(false);
+        column![
+            legend,
+            live_chart::live_chart(
+                history_area_chart(&res.name, history, (chart_height - 24.0).max(120.0), theme),
+                history,
+                model.epoch,
+                live,
+            )
+        ]
+        .spacing(8.0)
+        .into()
     } else if res.id.starts_with("network") {
         live_chart::live_chart(
             throughput_area_chart(&res.name, history, chart_height, theme),

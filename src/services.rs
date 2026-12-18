@@ -22,7 +22,9 @@ use enzui_services::process_transport::{
 use std::time::{Duration, Instant};
 
 mod memory;
-pub(crate) use memory::{MemoryReading, MemoryUsage};
+#[cfg(test)]
+pub(crate) use memory::GraphicsPoint;
+pub(crate) use memory::{GraphicsSource, MemoryReading, MemoryUsage, tmpfs_allocated};
 
 mod disk;
 pub(crate) use disk::DiskIoCollector;
