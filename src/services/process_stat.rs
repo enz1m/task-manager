@@ -222,9 +222,9 @@ pub(crate) fn is_protected_process(comm: &str, command: &str) -> bool {
         "kded",
         "kactivitymanagerd",
         // phone session: the shell, its supervisor and phone services
-        "phone-shell",
-        "enzim-phoned",
-        "enzui-shell-supervisor",
+        "enzimos-mobile",
+        "enzimos-phoned",
+        "enzimos-shell-supervisor",
         "gvfsd",
         "at-spi",
     ]
