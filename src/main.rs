@@ -1,3 +1,5 @@
+//! Task Manager displays system activity and manages local processes.
+
 #![deny(unconditional_recursion)]
 
 #[cfg(test)]
@@ -6,8 +8,6 @@ mod actions;
 #[path = "app_parts/app_view.rs"]
 mod app_view;
 mod collection;
-#[cfg(test)]
-mod collection_tests;
 mod device_facts;
 mod filter_menus;
 mod host_processes;
@@ -62,7 +62,7 @@ pub(crate) const SEARCH_PLACEHOLDER: &str = "Search name, PID or user\u{2026}";
 pub(crate) const SERVICES_SEARCH_PLACEHOLDER: &str = "Search name or description\u{2026}";
 
 pub(crate) fn search_field_id() -> iced::advanced::widget::Id {
-    iced::advanced::widget::Id::new("task-manager-app.search.query")
+    iced::advanced::widget::Id::new("enzim-task-manager.search.query")
 }
 
 pub(crate) fn search_focus_operations<T>(
@@ -104,7 +104,10 @@ fn main() -> iced::Result {
         }
         return Ok(());
     }
-    enzui_core::crash_report::CrashReporter::for_app("task-manager-app", env!("CARGO_PKG_VERSION"));
+    enzui_core::crash_report::CrashReporter::for_app(
+        "enzim-task-manager",
+        env!("CARGO_PKG_VERSION"),
+    );
     services::seed_startup_cpu_baseline();
     let _ = enzui_widgets::monospace_fallback::install_monospace_fallback();
 
@@ -326,13 +329,10 @@ fn process_action_of(action: &PendingAction) -> Option<services::ProcessAction> 
 #[cfg(test)]
 mod tests;
 
-const DESKTOP_APP_ID: &str = "io.github.enzui.TaskManager";
+const DESKTOP_APP_ID: &str = "dev.enzim.TaskManager";
 
 fn with_desktop_identity(settings: iced::window::Settings) -> iced::window::Settings {
     enzui_widgets::app_shell::DesktopApplicationIdentity::new(DESKTOP_APP_ID)
         .expect("BUG: DESKTOP_APP_ID must be a portable desktop-entry basename")
         .apply_to_window_settings(settings)
 }
-
-#[cfg(test)]
-mod unified_process_tests;

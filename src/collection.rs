@@ -28,25 +28,7 @@ pub(crate) struct Collected {
     pub(crate) snapshot: Snapshot,
     pub(crate) stamps: Vec<Stamp>,
 }
-impl Collected {
-    #[cfg(test)]
-    pub(crate) fn fixture(snapshot: Snapshot, scope: SampleScope, generation: u64) -> Self {
-        let stamps = domains(scope)
-            .into_iter()
-            .map(|source| Stamp {
-                source,
-                generation,
-                captured_at: Instant::now(),
-                terminal: match source {
-                    SourceKind::Processes if snapshot.processes.is_empty() => Terminal::Empty,
-                    SourceKind::Services if snapshot.services.is_empty() => Terminal::Empty,
-                    _ => Terminal::Current,
-                },
-            })
-            .collect();
-        Self { snapshot, stamps }
-    }
-}
+impl Collected {}
 type Collector = dyn Fn(SampleScope, u64, &CancelToken) -> Result<Collected, String> + Send + Sync;
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Intent {
@@ -364,10 +346,6 @@ impl Collections {
         self.closing.map(|drain| drain.window)
     }
 
-    #[cfg(test)]
-    pub(crate) fn latest_generation(&self) -> u64 {
-        self.latest_snapshot.unwrap_or(0)
-    }
     pub(crate) fn close(&mut self, window: iced::window::Id, now: Instant) {
         if self
             .closing

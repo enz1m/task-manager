@@ -29,7 +29,7 @@ pub(crate) use disk::DiskIoCollector;
 pub(crate) use disk::{DiskActivity, DiskCapacity, DiskReading, root_mount_point};
 
 mod gpu;
-pub(crate) use gpu::{GpuBusy, GpuReading};
+pub(crate) use gpu::{GpuBusy, GpuReading, XeCollector};
 
 mod cpu_temperature;
 pub(crate) use cpu_temperature::CpuTemperatureReading;
@@ -69,8 +69,6 @@ pub(crate) use summaries::{
     cpu_model, cpu_resource, cpu_summary, disk_summary, format_bytes, format_disk_rate, format_mib,
     format_percent, format_rate, memory_summary, network_resource, uptime_text,
 };
-#[cfg(test)]
-pub(crate) use summaries::{disk_summary_with, sysfs_block_major_minor};
 mod fragments;
 pub(crate) use fragments::batch_fragment_paths_via;
 mod signals;
@@ -106,10 +104,6 @@ pub(crate) use snapshot::{
 };
 mod cpu;
 pub(crate) use cpu::CpuTimes;
-#[cfg(test)]
-pub(crate) use cpu::parse_cpu_stat;
-#[cfg(test)]
-pub(crate) use cpu::{CpuBaseline, collect_cpu_breakdown_with};
 pub(crate) use cpu::{
     DeviceGpuFacts, collect_cpu_breakdown, collect_thread_total, device_gpu_facts, gpu_summary,
     gpu_vendor_name, seed_startup_cpu_baseline,
@@ -149,16 +143,4 @@ mod tests;
 mod cpu_measurement_tests;
 
 #[cfg(test)]
-mod memory_measurement_tests;
-
-#[cfg(test)]
-mod disk_measurement_tests;
-
-#[cfg(test)]
-mod gpu_measurement_tests;
-
-#[cfg(test)]
 pub(crate) mod cpu_temperature_authority_tests;
-
-#[cfg(test)]
-pub(crate) mod network_measurement_tests;

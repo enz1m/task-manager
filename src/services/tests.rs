@@ -19,8 +19,8 @@ fn process_policy_protects_system_desktop_and_other_users_without_blocking_owned
     }
     assert!(!process_action_allowed(
         &std::process::id().to_string(),
-        "task-manager-app",
-        "task-manager-app",
+        "enzim-task-manager",
+        "enzim-task-manager",
         "alice",
         "App",
         "alice"

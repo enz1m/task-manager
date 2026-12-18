@@ -194,7 +194,7 @@ impl PrefetchPool {
         &self,
         scope: SampleScope,
         token: &CancelToken,
-        telemetry: impl FnOnce(Vec<ProcessData>, Vec<ServiceData>, bool, bool) -> Snapshot,
+        telemetry: impl FnOnce(Vec<ProcessData>, Vec<ServiceData>, bool, bool, &CancelToken) -> Snapshot,
     ) -> Result<crate::collection::Collected, String> {
         use crate::collection::{SourceKind, Stamp, Terminal};
         let deadline = Instant::now() + Duration::from_secs(12);
@@ -236,7 +236,7 @@ impl PrefetchPool {
         if token.is_terminal() {
             return Err("Collection cancelled".to_owned());
         }
-        let snapshot = telemetry(processes, services, false, false);
+        let snapshot = telemetry(processes, services, false, false, token);
         if token.is_terminal() {
             return Err("Collection cancelled".to_owned());
         }

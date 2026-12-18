@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <component type="desktop-application">
-  <id>io.github.enzui.TaskManager</id>
+  <id>dev.enzim.TaskManager</id>
   <name>Task Manager</name>
   <name xml:lang="fr">Gestionnaire des tâches</name>
   <name xml:lang="ar">مدير المهام</name>
@@ -9,18 +9,36 @@
   <summary xml:lang="ar">مراقبة موارد النظام والعمليات والخدمات</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <developer id="io.github.enzui">
+  <developer id="dev.enzim">
     <name>enzUI contributors</name>
   </developer>
   <description>
     <p>Inspect CPU, memory, and other resource measurements. Inside Flatpak, the process list is limited to the application sandbox and host service management is unavailable.</p>
   </description>
-  <launchable type="desktop-id">io.github.enzui.TaskManager.desktop</launchable>
+  <launchable type="desktop-id">dev.enzim.TaskManager.desktop</launchable>
   <provides>
-    <binary>task-manager-app</binary>
+    <binary>enzim-task-manager</binary>
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.19" date="2026-12-16"><description><p>Screen readers can now see and read the app. The app now uses the 26.08 Freedesktop runtime.</p></description></release>
+    <release version="0.1.18" date="2026-12-16"><description><p>The app command is now enzim-task-manager, and integration with the desktop uses the dev.enzim service names.</p></description></release>
+    <release version="0.1.17" date="2026-12-15"><description><p>The app ID is now dev.enzim.TaskManager.</p></description></release>
+    <release version="0.1.16" date="2026-12-12">
+      <description><p>Screen readers no longer announce live utilization readings as progress. Scrolling long lists reuses the rows already on screen, software rendering skips hidden work, and keyboard focus stays visible on selected rows and highlighted cards.</p></description>
+    </release>
+    <release version="0.1.15" date="2026-12-12">
+      <description><p>Opens faster and uses less memory.</p></description>
+    </release>
+    <release version="0.1.14" date="2026-12-10">
+      <description><p>Interface and accessibility improvements.</p></description>
+    </release>
+    <release version="0.1.13" date="2026-12-06">
+      <description><p>Live performance graphs use much less power and slide smoothly as new values arrive. A French caption now uses the correct singular form.</p></description>
+    </release>
+    <release version="0.1.12" date="2026-12-04">
+      <description><p>Show GPU utilization and clock speeds on Intel graphics using the Xe driver.</p></description>
+    </release>
     <release version="0.1.11" date="2026-12-02">
       <description><p>Process sorting and live charts update more smoothly. The Flatpak follows your system theme.</p></description>
     </release>

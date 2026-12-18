@@ -1,15 +1,16 @@
 {
-  "app-id": "io.github.enzui.TaskManager",
+  "app-id": "dev.enzim.TaskManager",
   "branch": "stable",
   "runtime": "org.freedesktop.Platform",
-  "runtime-version": "25.08",
+  "runtime-version": "26.08",
   "sdk": "org.freedesktop.Sdk",
   "sdk-extensions": [
     "org.freedesktop.Sdk.Extension.rust-stable"
   ],
-  "command": "task-manager-app",
+  "command": "enzim-task-manager",
   "finish-args": [
     "--socket=wayland",
+    "--talk-name=org.a11y.Bus",
     "--device=dri",
     "--talk-name=org.freedesktop.Flatpak"
   ],
@@ -21,12 +22,12 @@
       "name": "task-manager",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin task-manager-app",
-        "install -Dm755 target/release/task-manager-app /app/bin/task-manager-app",
-        "install -Dm644 assets/io.github.enzui.TaskManager.desktop /app/share/applications/io.github.enzui.TaskManager.desktop",
-        "install -Dm644 packaging/flatpak/io.github.enzui.TaskManager.metainfo.xml /app/share/metainfo/io.github.enzui.TaskManager.metainfo.xml",
-        "install -Dm644 assets/io.github.enzui.TaskManager.svg /app/share/icons/hicolor/scalable/apps/io.github.enzui.TaskManager.svg",
-        "install -Dm644 LICENSE /app/share/licenses/io.github.enzui.TaskManager/LICENSE"
+        "cargo build --locked --offline --release --jobs \"${FLATPAK_BUILDER_N_JOBS:-2}\" --bin enzim-task-manager",
+        "install -Dm755 target/release/enzim-task-manager /app/bin/enzim-task-manager",
+        "install -Dm644 assets/dev.enzim.TaskManager.desktop /app/share/applications/dev.enzim.TaskManager.desktop",
+        "install -Dm644 packaging/flatpak/dev.enzim.TaskManager.metainfo.xml /app/share/metainfo/dev.enzim.TaskManager.metainfo.xml",
+        "install -Dm644 assets/dev.enzim.TaskManager.svg /app/share/icons/hicolor/scalable/apps/dev.enzim.TaskManager.svg",
+        "install -Dm644 LICENSE /app/share/licenses/dev.enzim.TaskManager/LICENSE"
       ],
       "sources": [
         {
@@ -37,8 +38,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.11/task-manager-cargo-vendor-0.1.11.tar.xz",
-          "sha256": "c8e131c06e1eed21ccc91e622025263217244ccea190516e9a0a22428e0f517e",
+          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.18/task-manager-cargo-vendor-0.1.18.tar.xz",
+          "sha256": "5b8fb41589b4d97bab1e13aec9ebeede17aa62c5262d6e0501766de5b75a08b4",
           "strip-components": 1
         },
         {

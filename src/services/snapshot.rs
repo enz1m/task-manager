@@ -494,6 +494,7 @@ pub(crate) fn collect_snapshot_with_data(
     services: Vec<ServiceData>,
     processes_fabricated: bool,
     services_fabricated: bool,
+    token: &CancelToken,
 ) -> Snapshot {
     let start = std::time::Instant::now();
     let cpu_breakdown = collect_cpu_breakdown();
@@ -502,7 +503,7 @@ pub(crate) fn collect_snapshot_with_data(
     let uptime = uptime_text();
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
-    let gpu = gpu_summary();
+    let gpu = gpu_summary(token);
     // The system's online CPUs: available_parallelism counts only the ones this process may run
     // on (a phone app sits in Android's top-app cpuset, which leaves a core out: "7" beside the
     // topology's "8 logical processors")

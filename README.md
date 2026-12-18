@@ -25,6 +25,17 @@ Click a screenshot to enlarge.
 - Grouped applications, searchable processes and detailed resource usage.
 - Identity-checked process actions and a systemd services browser.
 
+## Install with Flatpak
+
+Run these commands on an x86-64 Linux desktop with Flatpak.
+
+```sh
+flatpak remote-add --user --if-not-exists enzim https://flatpak.enzim.dev/enzim.flatpakrepo
+flatpak install --user enzim dev.enzim.TaskManager
+```
+
+If the launcher opens an older build, see [Flatpak troubleshooting](https://enzim.dev/docs/apps#install-with-flatpak).
+
 ## Build and run
 
 Use Rust **1.99.1** (minimum **1.95**), a C/C++ toolchain and pkg-config.

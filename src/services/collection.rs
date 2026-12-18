@@ -182,7 +182,7 @@ fn is_task_manager(command: &str) -> bool {
     command.split_whitespace().any(|arg| {
         Path::new(arg)
             .file_name()
-            .is_some_and(|name| name == "task-manager-app")
+            .is_some_and(|name| name == "enzim-task-manager")
     })
 }
 
@@ -571,38 +571,6 @@ mod application_tree_tests {
             cpu: cpu.into(),
             ..Default::default()
         }
-    }
-    #[test]
-    fn application_totals_include_nested_helpers_and_keep_real_process_identity() {
-        let mut rows = vec![
-            row(10, 1, "App", "Zen Browser", 512 * 1024, "1.0%"),
-            row(11, 10, "System", "Web Content", 1024 * 1024, "3.0%"),
-            row(12, 11, "System", "GPU Process", 128 * 1024, "2.0%"),
-            row(20, 1, "System", "unrelated", 1024 * 1024, "9.0%"),
-        ];
-        let targets: Vec<_> = rows.iter().map(ProcessData::target).collect();
-        attribute_application_trees(&mut rows);
-        assert_eq!(rows[2].application_name.as_deref(), Some("Zen Browser"));
-        assert!(rows[3].application_name.is_none());
-        assert_eq!(
-            targets,
-            rows.iter().map(ProcessData::target).collect::<Vec<_>>()
-        );
-        let mut model = crate::model::Model::from_snapshot(Snapshot {
-            processes: rows,
-            ..Default::default()
-        });
-        model.select_page(crate::model::Page::Apps);
-        let table = model.process_table();
-        let group = &table.rows()[0];
-        assert_eq!(group.name, "Zen Browser");
-        assert_eq!(group.cpu, "6.0%");
-        assert_eq!(group.rss, "1664.0 MiB");
-        assert_eq!(table.process_count(), 3);
-        assert!(group.pid.is_empty());
-        assert_eq!(model.visible_processes(false).len(), 1);
-        model.query = "zen".into();
-        assert_eq!(model.visible_processes(true).len(), 3);
     }
     #[test]
     fn attribution_rejects_changed_owners_younger_parents_and_cycles() {

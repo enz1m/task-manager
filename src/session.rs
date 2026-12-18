@@ -7,9 +7,9 @@
 //! Writes use the body alone; a framed load migrates on the next ordinary page
 //! save, including an unchanged page. Decoding never publishes or repairs bytes.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use enzui_core::persist::{Persistable, PersistenceKind, RawByteLimit, XdgResolver};
+use enzui_core::persist::{Persistable, RawByteLimit};
 
 mod authority;
 mod owner;
@@ -19,7 +19,6 @@ use crate::model::Page;
 
 const BODY_V1: &str = "enzui-task-manager-session-v1";
 const LEGACY_FRAME_V1: &[u8] = b"enzui-iced task-manager-session v1\nbody\n";
-const APP_DIR: &str = "task-manager-app";
 const FILE_NAME: &str = "session";
 
 const MAX_PAGE_ID_LEN: usize = "performance".len();
@@ -110,13 +109,12 @@ pub(crate) fn store(path: Option<&Path>) -> Owner {
 }
 
 /// Returns `None` when no absolute state root is available.
-pub(crate) fn state_path() -> Option<PathBuf> {
-    path_under(&XdgResolver::from_env())
-}
+#[cfg(not(test))]
+pub(crate) fn state_path() -> Option<std::path::PathBuf> {
+    use enzui_core::persist::{PersistenceKind, XdgResolver};
 
-fn path_under(resolver: &XdgResolver) -> Option<PathBuf> {
-    resolver
-        .resolve(PersistenceKind::State, APP_DIR, FILE_NAME)
+    XdgResolver::from_env()
+        .resolve(PersistenceKind::State, "enzim-task-manager", FILE_NAME)
         .ok()
         .flatten()
 }
