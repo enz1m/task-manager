@@ -201,12 +201,14 @@ pub(crate) fn collect_thread_total() -> u64 {
     total
 }
 
-pub(crate) fn gpu_summary(token: &CancelToken) -> GpuReading {
+pub(crate) fn gpu_summary(token: &CancelToken, active_counter: bool) -> GpuReading {
     collect_gpu(|collector, drm| {
         if crate::host_processes::in_flatpak() {
-            collector.collect_with_xe(drm, |slot| crate::host_processes::drm_sample(slot, token))
+            collector.collect_with(drm, active_counter, |_, slot, memory, cycles| {
+                crate::host_processes::drm_sample(slot, memory, cycles, token)
+            })
         } else {
-            collector.collect_in(drm)
+            collector.collect_in(drm, active_counter)
         }
     })
 }
@@ -228,7 +230,8 @@ pub(crate) struct DeviceGpuFacts {
 }
 
 pub(crate) fn device_gpu_facts() -> DeviceGpuFacts {
-    collect_gpu(|collector, drm| collector.collect_with_xe(drm, |_| (None, None))).static_facts()
+    collect_gpu(|collector, drm| collector.collect_with(drm, true, |_, _, _, _| (None, None)))
+        .static_facts()
 }
 
 pub(crate) fn gpu_vendor_name(vendor_id: &str) -> &'static str {

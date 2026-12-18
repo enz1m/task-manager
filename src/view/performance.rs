@@ -114,6 +114,11 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
     .into()
 }
 
+fn graphics_color(surface: Color, color: Color) -> Color {
+    // The line also crosses the translucent Used fill.
+    enzui_theme::Palette::brand_text_on_at(surface, color, 6.5)
+}
+
 pub(crate) fn resource_chart<'a>(
     model: &Model,
     theme: &EnzTheme,
@@ -124,14 +129,19 @@ pub(crate) fn resource_chart<'a>(
     let live = model.animate_samples();
     let chart_content = if res.id == "disk" {
         charts::live_disk_history_chart(history, chart_height, theme, model.epoch, live)
-    } else if history
-        .last()
-        .is_some_and(|point| point.graphics_basis_points.is_some())
-    {
+    } else if let Some(graphics) = history.last().and_then(|point| point.graphics) {
         let colors = ChartPalette::from_palette(&theme.palette);
+        let label = if graphics.source == crate::services::GraphicsSource::Active {
+            "Active graphics"
+        } else {
+            "Graphics estimate"
+        };
         let legend = enz_chart_legend([
             ChartLegendEntry::new(crate::i18n::display("Used"), colors.series_color(0)),
-            ChartLegendEntry::new(crate::i18n::display("Graphics"), colors.series_color(1)),
+            ChartLegendEntry::new(
+                crate::i18n::display(label),
+                graphics_color(theme.palette.surface, colors.series_color(1)),
+            ),
         ])
         .wrap(false);
         column![

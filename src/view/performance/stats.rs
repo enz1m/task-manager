@@ -52,7 +52,8 @@ pub(crate) fn stats_split(resource: &ResourceData) -> (usize, usize) {
         .iter()
         .filter(|stat| identity.contains(&stat.label.as_str()))
         .count();
-    (identity_rows, stats.len() - identity_rows)
+    let heading = usize::from(resource.extra_heading.is_some());
+    (identity_rows + heading, stats.len() - identity_rows)
 }
 
 pub(crate) fn resource_stats<'a>(
@@ -68,7 +69,24 @@ pub(crate) fn resource_stats<'a>(
     let columns = crate::layout::stats_grid_columns(window_width);
     match stats_shape(&resource.id) {
         StatsShape::Cpu => compact_stats(&stats, columns, accent, palette, typo, sp),
-        StatsShape::Memory => compact_stats(&stats, columns, accent, palette, typo, sp),
+        StatsShape::Memory => {
+            let Some(heading) = resource.extra_heading else {
+                return compact_stats(&stats, columns, accent, palette, typo, sp);
+            };
+            let (totals, details) = stats.split_at(stats.len() - resource.extra_stats.len());
+            column![
+                compact_stats(totals, columns, accent, palette, typo, sp),
+                container(
+                    enz_text(crate::i18n::display(heading))
+                        .size(TextSize::Body)
+                        .tone(TextTone::Muted)
+                )
+                .padding(iced::Padding::from(0).left(sp.sm()).top(sp.sm())),
+                compact_stats(details, columns, accent, palette, typo, sp)
+            ]
+            .spacing(sp.sm())
+            .into()
+        }
         StatsShape::Disk => identifiers_then_compact(
             &stats,
             identity_labels(&resource.id),

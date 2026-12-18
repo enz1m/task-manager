@@ -23,6 +23,7 @@ pub(crate) struct ResourceData {
     pub(crate) stat5_value: String,
     pub(crate) stat6_label: String,
     pub(crate) stat6_value: String,
+    pub(crate) extra_heading: Option<&'static str>,
     pub(crate) extra_stats: Vec<(String, String)>,
     pub(crate) selected: bool,
 }
@@ -296,7 +297,7 @@ impl ServiceData {
 pub(crate) struct GraphPointData {
     pub(crate) user: i32,
     pub(crate) system: i32,
-    pub(crate) graphics_basis_points: Option<u16>,
+    pub(crate) graphics: Option<memory::GraphicsPoint>,
     /// When this sample was taken, as a monotonic offset from the model's
     /// epoch, independent of wall-clock adjustments.
     pub(crate) at: Duration,
@@ -502,8 +503,14 @@ pub(crate) fn collect_snapshot_with_data(
     let uptime = uptime_text();
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
-    let gpu = gpu_summary(token);
-    let memory = memory_summary(token).with_graphics(gpu.integrated_only, gpu.graphics_ram);
+    let memory = memory_summary();
+    let gpu = gpu_summary(token, memory.has_active_counter());
+    let allocated = if crate::host_processes::in_flatpak() && gpu.integrated {
+        crate::host_processes::temporary_storage(token)
+    } else {
+        tmpfs_allocated(gpu.integrated)
+    };
+    let memory = memory.with_graphics(&gpu).with_tmpfs(allocated);
     let cpu_count = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
     let load_avg = fs::read_to_string("/proc/loadavg")
         .ok()

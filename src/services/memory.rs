@@ -47,6 +47,20 @@ impl MemoryUsage {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GraphicsSource {
+    Active,
+    Clients,
+    Gtt,
+    ClientsAndGtt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct GraphicsPoint {
+    pub(crate) basis_points: u16,
+    pub(crate) source: GraphicsSource,
+}
+
 /// Independent RAM and optional swap measurements from one meminfo read.
 /// Missing or invalid fields invalidate their pair, not the other pair. RAM
 /// requires positive total capacity; an explicit zero/zero swap pair is valid.
@@ -55,9 +69,10 @@ pub(crate) struct MemoryReading {
     ram: Option<MemoryUsage>,
     swap: Option<MemoryUsage>,
     tmpfs_allocated: Option<u64>,
-    anonymous: Option<u64>,
-    graphics: Option<u64>,
-    kernel_graphics: Option<u64>,
+    integrated: bool,
+    active: Option<u64>,
+    reclaimable: Option<u64>,
+    graphics: Option<(GraphicsSource, u64)>,
 }
 
 impl MemoryReading {
@@ -68,12 +83,8 @@ impl MemoryReading {
         Self {
             ram: capacity(text, "MemTotal", "MemAvailable").filter(|usage| usage.total_bytes > 0),
             swap: capacity(text, "SwapTotal", "SwapFree"),
-            anonymous: field_bytes(text, "AnonPages"),
-            kernel_graphics: field_bytes(text, "GPUActive")
-                .and_then(|active| {
-                    active.checked_add(field_bytes(text, "GPUReclaim").unwrap_or_default())
-                })
-                .filter(|&bytes| bytes > 0),
+            active: field_bytes(text, "GPUActive"),
+            reclaimable: field_bytes(text, "GPUReclaim"),
             ..Self::default()
         }
     }
@@ -83,32 +94,51 @@ impl MemoryReading {
         self
     }
 
-    pub(super) fn with_graphics(mut self, integrated_only: bool, fallback: Option<u64>) -> Self {
+    pub(super) fn has_active_counter(self) -> bool {
+        self.active.is_some()
+    }
+
+    pub(super) fn with_graphics(mut self, gpu: &super::GpuReading) -> Self {
+        self.integrated = gpu.integrated;
+        if !gpu.integrated_only {
+            self.reclaimable = None;
+        }
         // Global counters include discrete adapters' system allocations on hybrid machines.
-        let bytes = self
-            .kernel_graphics
-            .filter(|_| integrated_only)
-            .or(fallback);
-        self.graphics = bytes.filter(|&n| n > 0 && self.ram.is_some_and(|ram| n <= ram.used_bytes));
+        self.graphics = self
+            .active
+            .filter(|_| gpu.integrated_only)
+            .map(|bytes| (GraphicsSource::Active, bytes))
+            .or(gpu.graphics_ram)
+            .filter(|&(_, bytes)| bytes > 0 && self.ram.is_some_and(|ram| bytes <= ram.used_bytes));
         self
     }
 
-    pub(crate) fn graphics_basis_points(self) -> Option<u16> {
+    pub(crate) fn graphics_point(self) -> Option<GraphicsPoint> {
         let total = u128::from(self.ram?.total_bytes);
-        Some(((u128::from(self.graphics?) * 10000 + total / 2) / total) as u16)
+        let (source, bytes) = self.graphics?;
+        Some(GraphicsPoint {
+            source,
+            basis_points: ((u128::from(bytes) * 10000 + total / 2) / total) as u16,
+        })
     }
 
     fn breakdown(self) -> Vec<(String, String)> {
         let mut rows = Vec::new();
-        if let Some(bytes) = self.anonymous {
-            rows.push(("Apps and services".into(), format_bytes(bytes)));
+        if let Some((source, bytes)) = self.graphics {
+            let size = format_bytes(bytes);
+            let value = if source == GraphicsSource::Active {
+                size
+            } else {
+                crate::i18n::message("tm-about-size", &[("size", crate::i18n::argument(&size))])
+            };
+            rows.push(("Graphics".into(), value));
         }
-        if let Some(bytes) = self.graphics {
-            rows.push(("Graphics".into(), format_bytes(bytes)));
+        if let Some(bytes) = self.reclaimable.filter(|&n| n > 0 && self.integrated) {
+            rows.push(("Reclaimable graphics".into(), format_bytes(bytes)));
         }
-        let no_swap = self.swap.is_some_and(|swap| swap.used_bytes == 0);
         if let Some(bytes) = self.tmpfs_allocated {
             let size = format_bytes(bytes);
+            let no_swap = self.swap.is_some_and(|swap| swap.used_bytes == 0);
             let value = if no_swap {
                 size
             } else {
@@ -117,20 +147,12 @@ impl MemoryReading {
                     &[("size", crate::i18n::argument(&size))],
                 )
             };
-            rows.push(("Temporary storage".into(), value));
-        }
-        // Filesystem blocks can include swapped pages. Avoid claiming an exact
-        // remainder when residency is unknown or independent counters disagree.
-        if (no_swap || self.tmpfs_allocated.is_none())
-            && let Some(ram) = self.ram
-            && let Some(anonymous) = self.anonymous
-            && let Some(rest) = ram
-                .used_bytes
-                .checked_sub(anonymous)
-                .and_then(|n| n.checked_sub(self.graphics.unwrap_or_default()))
-                .and_then(|n| n.checked_sub(self.tmpfs_allocated.unwrap_or_default()))
-        {
-            rows.push(("System".into(), format_bytes(rest)));
+            let label = match (self.integrated, no_swap) {
+                (false, _) => "RAM-backed /tmp",
+                (true, true) => "Temporary files (in memory)",
+                (true, false) => "Temporary files",
+            };
+            rows.push((label.into(), value));
         }
         rows
     }
@@ -165,6 +187,14 @@ impl MemoryReading {
                 |usage| format_bytes(value(usage)),
             )
         };
+        let extra_stats = self.breakdown();
+        let extra_heading = (self.integrated && !extra_stats.is_empty()).then_some(
+            if self.tmpfs_allocated.is_some() && self.swap.is_none_or(|swap| swap.used_bytes != 0) {
+                "Memory details"
+            } else {
+                "Included in Used"
+            },
+        );
         ResourceData {
             id: "memory".to_owned(),
             name: "Memory".to_owned(),
@@ -197,7 +227,8 @@ impl MemoryReading {
             stat5_value: swap_value(MemoryUsage::available_bytes),
             stat6_label: "Swap Total".to_owned(),
             stat6_value: swap_value(MemoryUsage::total_bytes),
-            extra_stats: self.breakdown(),
+            extra_stats,
+            extra_heading,
             ..ResourceData::default()
         }
     }
@@ -233,16 +264,25 @@ pub(super) fn parse_kib(value: &str) -> Option<u64> {
     Some(kib)
 }
 
-pub(crate) fn tmpfs_allocated() -> Option<u64> {
+pub(crate) fn tmpfs_allocated(integrated: bool) -> Option<u64> {
     let mounts = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
+    allocated_mounts(&mounts, integrated, allocated)
+}
+
+fn allocated_mounts(
+    mounts: &str,
+    integrated: bool,
+    mut read: impl FnMut(&str, &str) -> Option<u64>,
+) -> Option<u64> {
     let mut seen = std::collections::BTreeSet::new();
     let mut total = 0u64;
     for line in mounts.lines() {
         let Some((device, path)) = temporary_mount(line) else {
             continue;
         };
-        if !seen.contains(device)
-            && let Some(bytes) = allocated(path, line)
+        if (integrated || path == "/tmp")
+            && !seen.contains(device)
+            && let Some(bytes) = read(path, line)
         {
             seen.insert(device);
             total = total.checked_add(bytes)?;
@@ -312,43 +352,35 @@ mod tests {
     }
 
     #[test]
-    fn graphics_is_included_in_used_and_subtracted_from_system() {
-        let reading = MemoryReading::from_meminfo(Some("MemTotal: 10000 kB\nMemAvailable: 6000 kB\nAnonPages: 2000 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB"))
-            .with_graphics(false, Some(345 * 1024)).with_tmpfs(Some(1000 * 1024));
-        assert_eq!(reading.graphics_basis_points(), Some(345));
-        assert_eq!(reading.ram().map(MemoryUsage::used_percent), Some(40));
+    fn mount_scope_and_aliases_follow_the_adapter_inventory() {
+        let mounts = "3 1 0:42 / /dev/shm rw - tmpfs tmpfs rw\n4 1 0:42 / /run/user/1000 rw - tmpfs tmpfs rw";
+        assert_eq!(allocated_mounts(mounts, false, |_, _| Some(42)), None);
+        assert_eq!(allocated_mounts(mounts, true, |_, _| Some(42)), Some(42));
+        let mounts = format!("{mounts}\n5 1 0:43 / /tmp rw - tmpfs tmpfs rw");
+        assert_eq!(allocated_mounts(&mounts, false, |_, _| Some(42)), Some(42));
+        assert_eq!(allocated_mounts(&mounts, true, |_, _| Some(42)), Some(84));
+    }
+
+    #[test]
+    fn discrete_memory_retains_only_the_original_tmp_stat() {
+        let reading = MemoryReading::from_meminfo(Some("MemTotal: 10000 kB\nMemAvailable: 6000 kB\nGPUActive: 800 kB\nGPUReclaim: 700 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB"))
+            .with_graphics(&super::super::GpuReading::default());
+        assert_eq!(reading.graphics_point(), None);
+        assert!(reading.resource().extra_stats.is_empty());
         assert_eq!(
-            reading.breakdown().last(),
-            Some(&("System".into(), format_bytes(655 * 1024)))
-        );
-        assert_eq!(
-            reading
-                .with_graphics(false, Some(0))
-                .graphics_basis_points(),
-            None
+            reading.with_tmpfs(Some(1024)).resource().extra_stats,
+            [("RAM-backed /tmp".into(), format_bytes(1024))]
         );
     }
 
     #[test]
-    fn global_gpu_pools_are_only_attributed_on_integrated_systems() {
-        let reading = MemoryReading::from_meminfo(Some(
-            "MemTotal: 10000 kB\nMemAvailable: 6000 kB\nGPUActive: 800 kB\nGPUReclaim: 700 kB",
-        ));
-        assert_eq!(
-            reading
-                .with_graphics(true, Some(500 * 1024))
-                .graphics_basis_points(),
-            Some(1500)
-        );
-        assert_eq!(
-            reading
-                .with_graphics(false, Some(500 * 1024))
-                .graphics_basis_points(),
-            Some(500)
-        );
-        assert_eq!(
-            reading.with_graphics(false, None).graphics_basis_points(),
-            None
-        );
+    fn swap_prevents_claiming_all_temporary_files_are_resident() {
+        let mut memory = MemoryReading::from_meminfo(Some("SwapTotal: 100 kB\nSwapFree: 10 kB"))
+            .with_tmpfs(Some(1024));
+        memory.integrated = true;
+        assert_eq!(memory.resource().extra_heading, Some("Memory details"));
+        let stats = memory.breakdown();
+        assert_eq!(stats[0].0, "Temporary files");
+        assert_ne!(stats[0].1, format_bytes(1024));
     }
 }

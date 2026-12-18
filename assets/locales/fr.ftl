@@ -755,7 +755,14 @@ tm-requestaction-e30b1f = RequestAction
 
 tm-shell-managing-action = Gestion d’un processus ou d’un service
 
-tm-temporary-storage = Stockage temporaire
+tm-tmpfs-ram-backed = /tmp en mémoire
+tm-temporary-files = Fichiers temporaires
+tm-temporary-memory = Fichiers temporaires (en RAM)
+tm-included-used = Dont
+tm-memory-details = Détails de la mémoire
+tm-active-graphics = Mémoire graphique active
+tm-reclaimable-graphics = Graphismes récupérables
+tm-graphics-estimate = Graphismes estimés
+tm-about-size = Environ { $size }
 tm-graphics = Graphismes
-tm-apps-and-services = Apps et services
 tm-tmpfs-ram-or-swap = { $size } (RAM ou échange)

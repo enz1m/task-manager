@@ -22,7 +22,11 @@ const RETRY_DELAY: Duration = Duration::from_secs(5);
 #[derive(Deserialize, Serialize)]
 enum Request {
     Sample,
-    DrmSample(String),
+    DrmSample {
+        slot: String,
+        memory: bool,
+        cycles: bool,
+    },
     TemporaryStorage,
     Details(ProcessTarget),
     Pin(u32),
@@ -307,9 +311,18 @@ pub(crate) fn temporary_storage(token: &CancelToken) -> Option<u64> {
     .flatten()
 }
 
-pub(crate) fn drm_sample(slot: &str, token: &CancelToken) -> (Option<GpuBusy>, Option<u64>) {
+pub(crate) fn drm_sample(
+    slot: &str,
+    memory: bool,
+    cycles: bool,
+    token: &CancelToken,
+) -> (Option<GpuBusy>, Option<u64>) {
     sample_with(
-        Request::DrmSample(slot.to_owned()),
+        Request::DrmSample {
+            slot: slot.to_owned(),
+            memory,
+            cycles,
+        },
         token,
         |response| match response {
             Response::DrmSample(percent, ram) => {
@@ -455,10 +468,14 @@ impl Worker {
                 })
             }
             Request::TemporaryStorage => {
-                Response::TemporaryStorage(crate::services::tmpfs_allocated())
+                Response::TemporaryStorage(crate::services::tmpfs_allocated(true))
             }
-            Request::DrmSample(slot) => {
-                let (busy, ram) = self.xe.collect(Path::new("/proc"), &slot);
+            Request::DrmSample {
+                slot,
+                memory,
+                cycles,
+            } => {
+                let (busy, ram) = self.xe.collect(Path::new("/proc"), &slot, memory, cycles);
                 Response::DrmSample(busy.map(GpuBusy::percent), ram)
             }
             Request::Details(target) => {
@@ -537,6 +554,14 @@ mod tests {
         let mut output = Vec::new();
         assert!(write_packet(&mut output, &Request::Sample, 1).is_err());
         assert!(output.is_empty());
+    }
+
+    #[test]
+    fn unavailable_worker_yields_no_memory_readings() {
+        let token = CancelToken::new();
+        token.cancel(enzui_core::cancellation::CancelCause::Cancelled);
+        assert_eq!(drm_sample("0000:00:02.0", true, true, &token), (None, None));
+        assert_eq!(temporary_storage(&token), None);
     }
 
     #[test]

@@ -37,7 +37,8 @@ pub(super) fn live_chart<'a>(
     let chart = chart
         .curve(ChartCurve::Smooth)
         .x_domain(DomainPolicy::Fixed(-window_secs, 0.0));
-    if !live {
+    let graphics = history.last().is_some_and(|point| point.graphics.is_some());
+    if !live && !graphics {
         return chart.into_element();
     }
 
@@ -48,6 +49,8 @@ pub(super) fn live_chart<'a>(
         chart,
         window_secs,
         sampled_at,
+        graphics,
+        live,
     }))
     .into();
 
@@ -90,6 +93,8 @@ struct PacedLiveChart {
     chart: EnzAreaChart,
     window_secs: f64,
     sampled_at: Instant,
+    graphics: bool,
+    live: bool,
 }
 
 struct State {
@@ -225,7 +230,13 @@ fn area_fill(color: Color, edge: &[Point], baseline: f32) -> canvas::Fill {
     }
 }
 
-fn draw_area_marks(frame: &mut Frame, geom: &PlotGeometry, series: &[Series], key: &AreaChartKey) {
+fn draw_area_marks(
+    frame: &mut Frame,
+    geom: &PlotGeometry,
+    series: &[Series],
+    key: &AreaChartKey,
+    graphics: bool,
+) {
     let raw_baseline = geom.y_scale.map(0.0);
     let baseline = if raw_baseline.is_finite() {
         (raw_baseline as f32).clamp(0.0, geom.inner_h)
@@ -249,7 +260,11 @@ fn draw_area_marks(frame: &mut Frame, geom: &PlotGeometry, series: &[Series], ke
         let Some(&last) = edge.last() else {
             continue;
         };
-        let edge_color = key.series_edge_color(index);
+        let edge_color = if graphics && index == 1 {
+            graphics_color(key.plot_background_color(), key.series_edge_color(index))
+        } else {
+            key.series_edge_color(index)
+        };
         let fill_color = key.series_fill_color(index);
         let fill = Path::new(|builder| {
             builder.move_to(Point::new(first.x, baseline));
@@ -390,7 +405,7 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
         let state = tree.state.downcast_ref::<State>();
         let bounds = layout.bounds();
         let size = bounds.size();
-        let reduced = enzui_widgets::theme_lookup::motion(theme).reduced_motion;
+        let reduced = !self.live || enzui_widgets::theme_lookup::motion(theme).reduced_motion;
         state.reduced.set(reduced);
 
         let key = self.chart.key_for_size(theme, size);
@@ -420,7 +435,13 @@ impl<Message> Widget<Message, iced::Theme, Renderer> for PacedLiveChart {
             renderer,
             Size::new(size.width + overhang, size.height),
             |frame| {
-                draw_area_marks(frame, &geom, &self.smoothed_series(slides), &key);
+                draw_area_marks(
+                    frame,
+                    &geom,
+                    &self.smoothed_series(slides),
+                    &key,
+                    self.graphics,
+                );
             },
         );
 

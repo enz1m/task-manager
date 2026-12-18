@@ -788,7 +788,14 @@ tm-requestaction-e30b1f = RequestAction
 
 tm-shell-managing-action = إدارة عملية أو خدمة
 
-tm-temporary-storage = التخزين المؤقت
+tm-tmpfs-ram-backed = /tmp في الذاكرة
+tm-temporary-files = ملفات مؤقتة
+tm-temporary-memory = ملفات مؤقتة (في الذاكرة)
+tm-included-used = ضمن الذاكرة المستخدمة
+tm-memory-details = تفاصيل الذاكرة
+tm-active-graphics = الرسومات النشطة
+tm-reclaimable-graphics = ذاكرة رسومات قابلة للاسترداد
+tm-graphics-estimate = تقدير الرسومات
+tm-about-size = حوالي { $size }
 tm-graphics = الرسومات
-tm-apps-and-services = التطبيقات والخدمات
 tm-tmpfs-ram-or-swap = { $size } (ذاكرة أو مساحة تبديل)
