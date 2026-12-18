@@ -754,5 +754,7 @@ tm-uptime-clock = { $clock }
 
 tm-shell-managing-action = Managing a process or service
 
-tm-tmpfs-ram-backed = RAM-backed /tmp
+tm-temporary-storage = Temporary storage
+tm-graphics = Graphics
+tm-apps-and-services = Apps and services
 tm-tmpfs-ram-or-swap = { $size } (RAM or swap)

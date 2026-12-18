@@ -59,6 +59,27 @@ Use `cargo build --release --locked` for an optimized binary.
 
 Task Manager does not register document formats. It reads Linux process and system information; destructive actions require an explicit user action.
 
+## Reading the memory graph
+
+Both lines use total RAM as their scale. Used is total minus available RAM.
+Graphics is already included in Used. It appears when the system reports RAM
+held by a supported integrated GPU.
+
+- Apps and services estimates resident anonymous memory from `AnonPages`.
+  It excludes file-backed mappings and shared memory.
+- On integrated-only systems, Graphics includes active GPU objects and the
+  reclaimable reuse pool (`GPUActive` and `GPUReclaim`). On mixed systems or
+  without these counters, Task Manager uses GTT usage on known AMD APUs and
+  resident system and GTT allocations on Intel integrated graphics. It counts
+  each readable DRM client once and includes only the largest shared contribution
+  per region. Inaccessible clients and distinct shared buffers can be missed.
+- Temporary storage counts allocated blocks on distinct tmpfs mounts at
+  `/tmp`, `/dev/shm`, `/run/user` and numeric user runtime directories.
+  When swap is in use, some of these blocks may be on disk.
+- System is the remaining used RAM, including kernel memory and anything
+  the other estimates miss. It is omitted if swap makes the split uncertain
+  or the estimates exceed used RAM. Values are rounded independently.
+
 ## Requirements and limits
 
 Sensor and GPU information depends on kernel/driver support and permissions. System services need systemd. Elevated actions follow the host authorization policy; unavailable values are shown rather than invented.

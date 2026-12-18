@@ -755,5 +755,7 @@ tm-requestaction-e30b1f = RequestAction
 
 tm-shell-managing-action = Gestion d’un processus ou d’un service
 
-tm-tmpfs-ram-backed = /tmp en mémoire
+tm-temporary-storage = Stockage temporaire
+tm-graphics = Graphismes
+tm-apps-and-services = Apps et services
 tm-tmpfs-ram-or-swap = { $size } (RAM ou échange)

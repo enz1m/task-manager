@@ -20,11 +20,16 @@ pub(crate) struct XeCollector {
 }
 
 impl XeCollector {
-    pub(crate) fn collect(&mut self, proc_root: &Path, pci_slot: &str) -> Option<GpuBusy> {
+    pub(crate) fn collect(
+        &mut self,
+        proc_root: &Path,
+        pci_slot: &str,
+    ) -> (Option<GpuBusy>, Option<u64>) {
         if self.pci_slot != pci_slot {
             self.clients.clear();
             pci_slot.clone_into(&mut self.pci_slot);
         }
+        let mut ram = super::ram::IntelRam::default();
         let mut clients = BTreeMap::new();
         if let Ok(processes) = fs::read_dir(proc_root) {
             for process in processes.flatten() {
@@ -38,6 +43,10 @@ impl XeCollector {
                     let Ok(text) = fs::read_to_string(descriptor.path()) else {
                         continue;
                     };
+                    if !text.contains("drm-driver:") {
+                        continue;
+                    }
+                    ram.observe(&text);
                     if let Some((id, counters)) = parse_client(&text, pci_slot) {
                         // A shared DRM file can appear under multiple FDs and PIDs.
                         clients.entry(id).or_insert(counters);
@@ -60,11 +69,12 @@ impl XeCollector {
         self.clients = clients;
         // Report the busiest engine class across the readable clients. Independent
         // engine classes can run concurrently, so their percentages cannot be added.
-        utilization
+        let busy = utilization
             .into_iter()
             .flatten()
             .reduce(f64::max)
-            .map(|fraction| GpuBusy((fraction.min(1.0) * 100.0).round() as u8))
+            .map(|fraction| GpuBusy((fraction.min(1.0) * 100.0).round() as u8));
+        (busy, ram.estimate())
     }
 }
 

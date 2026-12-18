@@ -73,9 +73,14 @@ impl NetworkCollector {
     }
 }
 
-pub(crate) fn memory_summary() -> MemoryReading {
-    memory_summary_with(|| fs::read_to_string("/proc/meminfo"))
-        .with_tmpfs(super::memory::tmpfs_allocated())
+pub(crate) fn memory_summary(token: &CancelToken) -> MemoryReading {
+    memory_summary_with(|| fs::read_to_string("/proc/meminfo")).with_tmpfs(
+        if crate::host_processes::in_flatpak() {
+            crate::host_processes::temporary_storage(token)
+        } else {
+            tmpfs_allocated()
+        },
+    )
 }
 
 pub(crate) fn memory_summary_with(read: impl FnOnce() -> std::io::Result<String>) -> MemoryReading {

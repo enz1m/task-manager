@@ -32,10 +32,10 @@ impl ResourceView for ResourceData {
             (&self.stat4_label, &self.stat4_value),
             (&self.stat5_label, &self.stat5_value),
             (&self.stat6_label, &self.stat6_value),
-            (&self.stat7_label, &self.stat7_value),
         ];
         pairs
             .into_iter()
+            .chain(self.extra_stats.iter().map(|(label, value)| (label, value)))
             .filter(|(label, value)| !label.is_empty() || !value.is_empty())
             .map(|(label, value)| Stat {
                 label: label.clone(),
@@ -168,6 +168,10 @@ pub(crate) fn icon_for_label(label: &str) -> Option<String> {
         "Architecture" => "microchip",
         "Temperature" | "CPU temperature" | "GPU temperature" => "thermometer",
         "CPU model" | "CPU topology" => "cpu",
+        "Graphics" => "monitor",
+        "Temporary storage" => "folder",
+        "Apps and services" => "layers",
+        "System" => "cpu",
         "Used" => "chart-column",
         "Available" | "Swap Free" => "box",
         "Total" | "Size" | "Swap Total" | "Memory total" | "Swap total" => "database",

@@ -4,6 +4,7 @@ use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+mod ram;
 mod xe;
 pub(crate) use xe::XeCollector;
 
@@ -186,6 +187,8 @@ pub(crate) struct GpuReading {
     busy: Option<GpuBusy>,
     frequency: Option<FrequencyProxy>,
     memory: GpuMemory,
+    pub(super) graphics_ram: Option<u64>,
+    pub(super) integrated_only: bool,
     temperature: Option<GpuTemperature>,
 }
 
@@ -302,7 +305,7 @@ impl GpuCollector {
     pub(super) fn collect_with_xe(
         &mut self,
         root: &Path,
-        utilization: impl FnOnce(&str) -> Option<GpuBusy>,
+        utilization: impl FnOnce(&str) -> (Option<GpuBusy>, Option<u64>),
     ) -> GpuReading {
         self.collect_with(root, std::time::Instant::now(), |_, slot| utilization(slot))
     }
@@ -311,7 +314,7 @@ impl GpuCollector {
         &mut self,
         root: &Path,
         now: std::time::Instant,
-        utilization: impl FnOnce(&mut XeCollector, &str) -> Option<GpuBusy>,
+        utilization: impl FnOnce(&mut XeCollector, &str) -> (Option<GpuBusy>, Option<u64>),
     ) -> GpuReading {
         let Ok(cards) = adapters(root) else {
             self.xe = XeCollector::default();
@@ -347,11 +350,29 @@ impl GpuCollector {
         if !is_xe || self.selected.as_ref() != Some(&adapter.key) {
             self.xe = XeCollector::default();
         }
+        let intel = cards.iter().any(ram::integrated_intel);
+        let slot = if is_xe {
+            device.file_name().and_then(|name| name.to_str())
+        } else {
+            intel.then_some(ram::INTEL_SLOT)
+        };
+        let (busy, intel_ram) = slot
+            .map(|slot| utilization(&mut self.xe, slot))
+            .unwrap_or_default();
+        let amd: Vec<_> = cards
+            .iter()
+            .filter(|card| ram::integrated_amd(card))
+            .collect();
+        let integrated_only = cards.len() == amd.len() + usize::from(intel);
+        let graphics_ram = amd
+            .iter()
+            .filter_map(|card| {
+                decimal(&fs::read_to_string(card.key.device.join("mem_info_gtt_used")).ok()?)
+            })
+            .chain(intel_ram.filter(|_| intel))
+            .try_fold(0u64, u64::checked_add)
+            .filter(|bytes| *bytes > 0);
         let (busy, frequency) = if is_xe {
-            let busy = device
-                .file_name()
-                .and_then(|name| name.to_str())
-                .and_then(|pci_slot| utilization(&mut self.xe, pci_slot));
             (busy, xe::frequency(device))
         } else {
             // A missing direct percentage falls back to the fraction of time outside RC6.
@@ -391,6 +412,8 @@ impl GpuCollector {
             busy,
             frequency,
             memory,
+            graphics_ram,
+            integrated_only,
             temperature,
         }
     }

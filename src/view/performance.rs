@@ -124,6 +124,27 @@ pub(crate) fn resource_chart<'a>(
     let live = model.animate_samples();
     let chart_content = if res.id == "disk" {
         charts::live_disk_history_chart(history, chart_height, theme, model.epoch, live)
+    } else if history
+        .last()
+        .is_some_and(|point| point.graphics_basis_points.is_some())
+    {
+        let colors = ChartPalette::from_palette(&theme.palette);
+        let legend = enz_chart_legend([
+            ChartLegendEntry::new(crate::i18n::display("Used"), colors.series_color(0)),
+            ChartLegendEntry::new(crate::i18n::display("Graphics"), colors.series_color(1)),
+        ])
+        .wrap(false);
+        column![
+            legend,
+            live_chart::live_chart(
+                history_area_chart(&res.name, history, (chart_height - 24.0).max(120.0), theme),
+                history,
+                model.epoch,
+                live,
+            )
+        ]
+        .spacing(8.0)
+        .into()
     } else if res.id.starts_with("network") {
         live_chart::live_chart(
             throughput_area_chart(&res.name, history, chart_height, theme),
