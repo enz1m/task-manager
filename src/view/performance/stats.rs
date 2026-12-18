@@ -45,15 +45,24 @@ pub(crate) fn copyable_fact_rows(resource: &ResourceData, facts: &[Stat]) -> usi
         .sum()
 }
 
-pub(crate) fn stats_split(resource: &ResourceData) -> (usize, usize) {
+pub(crate) fn stats_split(resource: &ResourceData, window_width: f32) -> (usize, usize) {
     let identity = identity_labels(&resource.id);
     let stats = resource.stats();
     let identity_rows = stats
         .iter()
         .filter(|stat| identity.contains(&stat.label.as_str()))
         .count();
-    let heading = usize::from(resource.extra_heading.is_some());
-    (identity_rows + heading, stats.len() - identity_rows)
+    let compact = stats.len() - identity_rows;
+    if resource.extra_heading.is_some() {
+        // The second grid starts on a fresh row even when the first ends mid-row.
+        let columns = crate::layout::stats_grid_columns(window_width);
+        let totals = compact - resource.extra_stats.len();
+        return (
+            identity_rows + 1,
+            totals.div_ceil(columns) * columns + resource.extra_stats.len(),
+        );
+    }
+    (identity_rows, compact)
 }
 
 pub(crate) fn resource_stats<'a>(

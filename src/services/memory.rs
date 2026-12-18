@@ -133,9 +133,6 @@ impl MemoryReading {
             };
             rows.push(("Graphics".into(), value));
         }
-        if let Some(bytes) = self.reclaimable.filter(|&n| n > 0 && self.integrated) {
-            rows.push(("Reclaimable graphics".into(), format_bytes(bytes)));
-        }
         if let Some(bytes) = self.tmpfs_allocated {
             let size = format_bytes(bytes);
             let no_swap = self.swap.is_some_and(|swap| swap.used_bytes == 0);
@@ -189,7 +186,12 @@ impl MemoryReading {
         };
         let extra_stats = self.breakdown();
         let extra_heading = (self.integrated && !extra_stats.is_empty()).then_some(
-            if self.tmpfs_allocated.is_some() && self.swap.is_none_or(|swap| swap.used_bytes != 0) {
+            if self
+                .graphics
+                .is_some_and(|(source, _)| source != GraphicsSource::Active)
+                || (self.tmpfs_allocated.is_some()
+                    && self.swap.is_none_or(|swap| swap.used_bytes != 0))
+            {
                 "Memory details"
             } else {
                 "Included in Used"
@@ -227,6 +229,10 @@ impl MemoryReading {
             stat5_value: swap_value(MemoryUsage::available_bytes),
             stat6_label: "Swap Total".to_owned(),
             stat6_value: swap_value(MemoryUsage::total_bytes),
+            reclaimable_graphics: self
+                .reclaimable
+                .filter(|&n| n > 0 && self.integrated)
+                .map(format_bytes),
             extra_stats,
             extra_heading,
             ..ResourceData::default()

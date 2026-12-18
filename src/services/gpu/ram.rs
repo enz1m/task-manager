@@ -183,12 +183,20 @@ mod inventory_tests {
             assert!(!scanned);
             let result = memory.with_graphics(&gpu);
             assert_eq!(result.graphics_point().map(|p| p.basis_points), Some(800));
-            assert_eq!(result.resource().extra_stats.len(), fields.lines().count());
+            let resource = result.resource();
+            assert_eq!(resource.extra_heading, Some("Included in Used"));
+            assert_eq!(resource.extra_stats.len(), 1);
+            assert_eq!(
+                resource.reclaimable_graphics.is_some(),
+                fields.contains("GPUReclaim")
+            );
         }
         let gpu = collector.collect_with(&root, false, |_, _, _, _| (None, None));
         let result = reading("GPUReclaim: 700 kB").with_graphics(&gpu);
         assert_eq!(result.graphics_point(), None);
-        assert_eq!(result.resource().extra_stats[0].0, "Reclaimable graphics");
+        assert!(result.resource().extra_stats.is_empty());
+        assert!(result.resource().reclaimable_graphics.is_some());
+        assert_eq!(result.resource().extra_heading, None);
         Ok(())
     }
 
@@ -215,6 +223,7 @@ mod inventory_tests {
             Some((GraphicsSource::Clients, 300))
         );
         assert_eq!(result.resource().extra_stats.len(), 1);
+        assert_eq!(result.resource().extra_heading, Some("Memory details"));
         let failed = collector.collect_with(&root, true, |_, _, _, _| (None, None));
         let result = memory.with_graphics(&failed);
         assert_eq!(result.graphics_point(), None);

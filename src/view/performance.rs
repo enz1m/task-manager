@@ -65,7 +65,7 @@ pub(crate) fn view<'a>(model: &Model, theme: &EnzTheme, width: f32) -> Element<'
     // unavailable sensor produces no row rather than `n/a` or `0 °C`.
     let facts = device_stats(model.device_facts(), &res);
     // Device facts consume full-width rows in the chart-height budget.
-    let (identity_rows, compact_stats) = stats_split(&res);
+    let (identity_rows, compact_stats) = stats_split(&res, width);
     let ncores = if res.id == "cpu" {
         model.snapshot().cpu_breakdown.cores.len()
     } else {

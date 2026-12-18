@@ -35,11 +35,21 @@ impl ResourceView for ResourceData {
         ];
         pairs
             .into_iter()
-            .chain(self.extra_stats.iter().map(|(label, value)| (label, value)))
+            .map(|(label, value)| (label.as_str(), value.as_str()))
+            .chain(
+                self.reclaimable_graphics
+                    .as_deref()
+                    .map(|value| ("Graphics that can be freed", value)),
+            )
+            .chain(
+                self.extra_stats
+                    .iter()
+                    .map(|(label, value)| (label.as_str(), value.as_str())),
+            )
             .filter(|(label, value)| !label.is_empty() || !value.is_empty())
             .map(|(label, value)| Stat {
-                label: label.clone(),
-                value: value.clone(),
+                label: label.to_owned(),
+                value: value.to_owned(),
                 additional_values: Vec::new(),
                 icon: icon_for_label(label),
             })
@@ -170,7 +180,7 @@ pub(crate) fn icon_for_label(label: &str) -> Option<String> {
         "CPU model" | "CPU topology" => "cpu",
         "Graphics" => "monitor",
         "Temporary files" | "Temporary files (in memory)" => "folder",
-        "Reclaimable graphics" => "layers",
+        "Graphics that can be freed" => "layers",
         "Used" => "chart-column",
         "Available" | "Swap Free" => "box",
         "Total" | "Size" | "Swap Total" | "Memory total" | "Swap total" => "database",

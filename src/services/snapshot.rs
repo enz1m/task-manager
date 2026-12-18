@@ -23,6 +23,7 @@ pub(crate) struct ResourceData {
     pub(crate) stat5_value: String,
     pub(crate) stat6_label: String,
     pub(crate) stat6_value: String,
+    pub(crate) reclaimable_graphics: Option<String>,
     pub(crate) extra_heading: Option<&'static str>,
     pub(crate) extra_stats: Vec<(String, String)>,
     pub(crate) selected: bool,

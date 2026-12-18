@@ -63,7 +63,8 @@ Task Manager does not register document formats. It reads Linux process and syst
 
 Used is total RAM minus available RAM. Both lines use total RAM as their
 scale. On supported integrated GPUs, the second line shows active graphics
-memory. The reclaimable pool is shown separately. These readings help explain
+memory when available. The reclaimable pool is shown separately and is
+excluded from the graphics line. These readings help explain
 Used and can overlap other accounting. They do not form a partition of RAM.
 
 - On integrated-only systems, Task Manager reads `GPUActive` and `GPUReclaim`

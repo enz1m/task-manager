@@ -133,7 +133,7 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("Included in Used", "tm-included-used"),
     ("Memory details", "tm-memory-details"),
     ("Active graphics", "tm-active-graphics"),
-    ("Reclaimable graphics", "tm-reclaimable-graphics"),
+    ("Graphics that can be freed", "tm-reclaimable-graphics"),
     ("Graphics estimate", "tm-graphics-estimate"),
     ("Graphics", "tm-graphics"),
     ("Swap Total", "tm-swap-total-ee6887"),
