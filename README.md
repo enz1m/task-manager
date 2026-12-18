@@ -2,6 +2,8 @@
 
 Inspect applications, processes, services and system performance. Built with [enzUI](https://github.com/enz1m/enzui).
 
+[Task Manager on enzim.dev](https://enzim.dev/apps/task-manager)
+
 <table>
   <tr>
     <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Task Manager — CPU · light"></a><br><sub>CPU · light</sub></td>
