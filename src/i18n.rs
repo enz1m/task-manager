@@ -8,7 +8,6 @@ mod vocabulary;
 
 pub(crate) const ENGLISH: &str = include_str!("../assets/locales/en-US.ftl");
 
-/// Bundled translations by language tag; English is the fallback.
 include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 pub(crate) fn from_environment() -> Localizer {
