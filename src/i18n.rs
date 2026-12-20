@@ -25,7 +25,9 @@ pub(crate) fn make_localizer(preferred: Vec<localization::Locale>) -> Localizer 
     let mut catalog = CatalogBuilder::new();
     for (locale, source) in std::iter::once(("en-US", ENGLISH)).chain(TRANSLATIONS) {
         if locale == "en-US" {
-            catalog.add_resource(locale, source).expect("valid English catalog");
+            catalog
+                .add_resource(locale, source)
+                .expect("valid English catalog");
         } else if let Err(error) = catalog.add_resource(locale, source) {
             eprintln!("warning: skipping invalid locale {locale:?}: {error}");
         }

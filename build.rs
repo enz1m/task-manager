@@ -31,9 +31,14 @@ fn main() {
                 return None;
             }
             let stem = path.file_stem()?.to_str()?.to_owned();
-            if stem == "en-US" { return None; }
+            if stem == "en-US" {
+                return None;
+            }
             if !is_valid_bcp47(&stem) {
-                println!("cargo:warning=ignoring non-BCP-47 locale filename: {}", path.display());
+                println!(
+                    "cargo:warning=ignoring non-BCP-47 locale filename: {}",
+                    path.display()
+                );
                 return None;
             }
             if !seen.insert(stem.to_ascii_lowercase()) {
@@ -46,7 +51,10 @@ fn main() {
         .collect();
     entries.sort_by(|a, b| (a.0 != "en-US", &a.0).cmp(&(b.0 != "en-US", &b.0)));
 
-    let mut out = format!("const TRANSLATIONS: [(&str, &str); {}] = [\n", entries.len());
+    let mut out = format!(
+        "const TRANSLATIONS: [(&str, &str); {}] = [\n",
+        entries.len()
+    );
     for (tag, path) in &entries {
         let path_str = path.to_str().expect("UTF-8 locale path");
         out.push_str(&format!("    ({tag:?}, include_str!({path_str:?})),\n"));
