@@ -8,6 +8,7 @@ use crate::services::ProcessTarget;
 
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
+    AppAbout(enzui_widgets::about_dialog::AboutAction),
     DesktopActivate,
     ActivityWindowOpened(iced::window::Id),
     ActivityWindowTagged(iced::window::Id, String, bool),
@@ -152,6 +153,7 @@ impl enzui_core::crash_report::MessageKind for Message {
             Self::Toast(..) => "Toast",
             Self::DismissNotice(..) => "DismissNotice",
             Self::FocusSearch => "FocusSearch",
+            Self::AppAbout(_) => "AppAbout",
             Self::ToggleTitlebarMenu => "ToggleTitlebarMenu",
             Self::CloseTitlebarMenu => "CloseTitlebarMenu",
             Self::EndSelectedProcess => "EndSelectedProcess",

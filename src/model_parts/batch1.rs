@@ -7,7 +7,7 @@ impl Model {
     /// The shell's focus ring stays suppressed while a modal owns Tab.
     #[must_use]
     pub(crate) fn a_modal_is_open(&self) -> bool {
-        !self.dialogs.is_empty() || self.pending_action.is_some()
+        self.about_open || !self.dialogs.is_empty() || self.pending_action.is_some()
     }
 
     /// Construct an explicit pending model without running collectors.
@@ -68,6 +68,7 @@ impl Model {
             service_filter: ServiceFilter::All,
             process_filter_menu: process_filter_menu(ProcessFilter::All),
             service_filter_menu: service_filter_menu(ServiceFilter::All),
+            about_open: false,
             titlebar_menu_open: false,
             process_filter_menu_state: MenuState::closed(),
             service_filter_menu_state: MenuState::closed(),

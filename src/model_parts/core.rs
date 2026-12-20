@@ -35,6 +35,7 @@ pub(crate) struct Model {
     pub(crate) service_filter: ServiceFilter,
     pub(crate) process_filter_menu: MenuModel,
     pub(crate) service_filter_menu: MenuModel,
+    pub(crate) about_open: bool,
     pub(crate) titlebar_menu_open: bool,
     pub(crate) process_filter_menu_state: MenuState,
     pub(crate) service_filter_menu_state: MenuState,

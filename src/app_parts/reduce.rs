@@ -412,6 +412,10 @@ impl App {
                 self.model.dismissed_notices.insert(key);
             }
 
+            Message::AppAbout(event) => {
+                self.model.titlebar_menu_open = false;
+                return event.update(&mut self.model.about_open);
+            }
             Message::ToggleTitlebarMenu => {
                 self.model.titlebar_menu_open = !self.model.titlebar_menu_open;
             }
