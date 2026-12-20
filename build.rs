@@ -1,5 +1,5 @@
 //! Embed discovered Fluent locale catalogs.
-use std::{collections::BTreeSet, env, fs, path::PathBuf};
+use std::{collections::BTreeSet, env, fmt::Write, fs, path::PathBuf};
 
 fn is_valid_bcp47(tag: &str) -> bool {
     let mut parts = tag.split('-');
@@ -57,7 +57,7 @@ fn main() {
     );
     for (tag, path) in &entries {
         let path_str = path.to_str().expect("UTF-8 locale path");
-        out.push_str(&format!("    ({tag:?}, include_str!({path_str:?})),\n"));
+        writeln!(out, "    ({tag:?}, include_str!({path_str:?})),").expect("write locale entry");
     }
     out.push_str("];\n");
 
