@@ -36,3 +36,27 @@ fn proc(pid: &str, name: &str, allowed: bool) -> ProcessData {
         ..ProcessData::default()
     }
 }
+
+#[test]
+fn memory_sorts_by_the_exact_sample_across_units() {
+    let process = |name: &str, kib| crate::services::ProcessData {
+        name: name.to_owned(),
+        rss: crate::services::format_memory(kib),
+        rss_kib: Some(kib),
+        ..Default::default()
+    };
+    let mut rows = [
+        process("small", 900 * 1024),
+        process("large", 1_480_000),
+        process("larger", 1_500_000),
+    ];
+    crate::projection::sort_processes(&mut rows, "memory", false);
+    assert_eq!(
+        rows.map(|p| (p.name, p.rss)),
+        [
+            ("larger".to_owned(), "1.4 GiB".to_owned()),
+            ("large".to_owned(), "1.4 GiB".to_owned()),
+            ("small".to_owned(), "900.0 MiB".to_owned()),
+        ]
+    );
+}

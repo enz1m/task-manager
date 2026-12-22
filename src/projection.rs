@@ -79,7 +79,7 @@ pub(crate) fn sort_processes(items: &mut [ProcessData], key: &str, ascending: bo
     match key {
         "pid" => sort_by_numeric(items, ascending, |item| numeric_text(&item.pid)),
         "cpu" => sort_by_numeric(items, ascending, |item| numeric_text(&item.cpu)),
-        "memory" | "rss" => sort_by_numeric(items, ascending, |item| memory_text(&item.rss)),
+        "memory" | "rss" => sort_by_numeric(items, ascending, rss_mib),
         "mem_percent" => sort_by_numeric(items, ascending, |item| numeric_text(&item.memory)),
         "user" => with_natural_collator(|compare_text| {
             sort_with_direction(items, ascending, |left, right| {
@@ -254,7 +254,7 @@ fn group_row(members: &[ProcessData]) -> ProcessData {
         memory: format!("{memory:.1}%"),
         rss: exact_rss.map_or_else(
             || {
-                let rss: f64 = members.iter().map(|p| memory_text(&p.rss)).sum();
+                let rss: f64 = members.iter().map(rss_mib).sum();
                 crate::i18n::message(
                     "tm-rss-1-mib-2c9d03",
                     &[(
@@ -263,8 +263,9 @@ fn group_row(members: &[ProcessData]) -> ProcessData {
                     )],
                 )
             },
-            crate::services::format_mib,
+            crate::services::format_memory,
         ),
+        rss_kib: exact_rss,
         user,
         state,
         kind: first.kind.clone(),
@@ -300,6 +301,13 @@ fn numeric_text(value: &str) -> f64 {
         .trim_end_matches('%')
         .parse::<f64>()
         .unwrap_or(0.0)
+}
+
+/// Resident memory in MiB: the exact sample, or the rounded text without one.
+fn rss_mib(process: &ProcessData) -> f64 {
+    process
+        .rss_kib
+        .map_or_else(|| memory_text(&process.rss), |kib| kib as f64 / 1024.0)
 }
 
 fn memory_text(value: &str) -> f64 {

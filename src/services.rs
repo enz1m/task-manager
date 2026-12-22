@@ -66,8 +66,8 @@ pub(crate) use collection::{
 };
 pub(crate) use summaries::{
     NetworkCollector, NetworkCounterBatch, NetworkCounterSample, collect_network_interfaces,
-    cpu_model, cpu_resource, cpu_summary, disk_summary, format_bytes, format_disk_rate, format_mib,
-    format_percent, format_rate, memory_summary, network_resource, uptime_text,
+    cpu_model, cpu_resource, cpu_summary, disk_summary, format_bytes, format_disk_rate,
+    format_memory, format_percent, format_rate, memory_summary, network_resource, uptime_text,
 };
 mod fragments;
 pub(crate) use fragments::batch_fragment_paths_via;

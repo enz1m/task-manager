@@ -146,7 +146,7 @@ pub(crate) fn collect_processes_in(
             action_allowed,
             cpu,
             memory: format_percent(&percent_of(rss_kib, mem_total_kib)),
-            rss: format_mib(rss_kib),
+            rss: format_memory(rss_kib),
             user,
             state: decode_process_state(&state),
             kind,
@@ -567,7 +567,7 @@ mod application_tree_tests {
             kernel_uid: Some(1000),
             start_time_ticks: u64::from(pid),
             rss_kib: Some(kib),
-            rss: format_mib(kib),
+            rss: format_memory(kib),
             cpu: cpu.into(),
             ..Default::default()
         }
