@@ -177,7 +177,7 @@ fn no_matches_state<'a>(query: &str, theme: &EnzTheme) -> Element<'a, Message> {
         &[("arg0", crate::i18n::argument(&(query)))],
     )))
     .icon("search")
-    .status_text(crate::i18n::display(
+    .description(crate::i18n::display(
         "Try a different query, or clear the search to see every row.",
     ))
     .variant(StatusPageVariant::Inline)

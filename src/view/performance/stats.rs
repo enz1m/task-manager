@@ -231,7 +231,6 @@ pub(crate) fn long_stat<'a>(
             ),
             None => enz_text(crate::i18n::display(value.clone()))
                 .size_px(typo.section_size)
-                .single_line_elided()
                 .into(),
         };
         value_column = value_column.push(value_element);
