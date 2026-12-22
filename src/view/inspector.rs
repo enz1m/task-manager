@@ -314,7 +314,8 @@ fn inspector_panel<'a>(
         .complete_rows(TextSize::Body.line_height_px())
         .into();
     let close = enzui_widgets::toolbar_icon::enz_toolbar_icon("x", Message::CloseInspector)
-        .label(crate::i18n::display("Close details"))
+        .aria_label(crate::i18n::display("Close details"))
+        .tooltip("")
         .id(iced::advanced::widget::Id::new(
             "task-manager-inspector-close",
         ))
