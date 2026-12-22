@@ -213,7 +213,8 @@ fn resource_tile_content<'a>(
 
     let text_half: Element<'a, Message> = column![label_stack, meter].spacing(sp.space3).into();
 
-    if width < MINI_CHART_MIN_TILE_WIDTH {
+    // Larger text needs the chart's room for the name.
+    if width < enzui_theme::text_scale::effective().apply_px(MINI_CHART_MIN_TILE_WIDTH) {
         text_half
     } else {
         row![mini_chart(res, history, accent, chart_theme), text_half]
