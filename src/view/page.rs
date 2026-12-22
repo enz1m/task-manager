@@ -9,6 +9,7 @@ use enzui_widgets::enz_text::{TextSize, line_box_px};
 use enzui_widgets::menu_button::{MenuButtonKind, enz_menu_button};
 use enzui_widgets::status_bar::{Distribution, StatusBarItem, enz_status_bar_strip};
 use enzui_widgets::surface::RadiusSize;
+use enzui_widgets::text_measure::{MeasureTypography, enz_text_measure_width};
 use iced::widget::{column, container, row};
 use iced::{Alignment, Element, Length};
 
@@ -233,22 +234,33 @@ pub(crate) fn summary_cells(model: &Model, compact: bool) -> Vec<(&'static str, 
 
 fn summary_bar<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message> {
     let compact = layout::is_compact(model.window.width);
-    build_summary_bar(summary_cells(model, compact), theme)
+    build_summary_bar(summary_cells(model, compact), model.window.width, theme)
 }
 
 pub(crate) fn build_summary_bar<'a>(
     cells: Vec<(&'static str, String)>,
+    window_width: f32,
     theme: &EnzTheme,
 ) -> Element<'a, Message> {
     let sp = &theme.spacing;
+    let share = (window_width - 2.0 * (sp.space9 + sp.md())) / cells.len().max(1) as f32;
+    let label_font = MeasureTypography::new(TextSize::Body).pin_size_px(theme.typography.body_size);
+    let shares_fit = cells.iter().all(|(label, _)| {
+        enz_text_measure_width(&crate::i18n::display(label), label_font) <= share
+    });
 
     let mut strip = enz_status_bar_strip::<Message>()
         .bar_height(summary_band_height(theme))
         .text_size(theme.typography.body_size)
         .horizontal_padding(sp.md())
         .radius(RadiusSize::Lg)
-        // Equal shares keep value widths from changing the stat pitch.
-        .distribute(Distribution::EqualColumns);
+        // Equal shares keep value widths from changing the stat pitch, as
+        // long as every label fits in one.
+        .distribute(if shares_fit {
+            Distribution::EqualColumns
+        } else {
+            Distribution::Even
+        });
 
     for (label, value) in cells {
         strip = strip.push_leading(StatusBarItem::stat(
