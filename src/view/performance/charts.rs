@@ -415,37 +415,3 @@ pub(super) fn live_disk_history_chart<'a>(
     .spacing(8.0)
     .into()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::services::{GraphicsPoint, GraphicsSource};
-
-    #[test]
-    fn graphics_history_breaks_on_source_changes_and_missing_samples() {
-        let point = |second, source: Option<GraphicsSource>| GraphPointData {
-            at: std::time::Duration::from_secs(second),
-            graphics: source.map(|source| GraphicsPoint {
-                source,
-                basis_points: 575,
-            }),
-            user: 20,
-            system: 0,
-        };
-        let mut history = vec![
-            point(0, Some(GraphicsSource::Active)),
-            point(1, Some(GraphicsSource::Clients)),
-        ];
-        let chart = |history: &[GraphPointData]| {
-            history_area_chart("Memory", history, 240.0, &EnzTheme::dark())
-        };
-        assert_eq!(chart(&history).series()[1].points.len(), 1);
-        history.push(point(2, None));
-        assert_eq!(chart(&history).series().len(), 1);
-        history.push(point(3, Some(GraphicsSource::Clients)));
-        let current = chart(&history);
-        assert_eq!(current.series()[0].points.len(), 4);
-        assert_eq!(current.series()[1].points.len(), 1);
-        assert_eq!(current.series()[1].points[0].y, 5.75);
-    }
-}

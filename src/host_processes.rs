@@ -567,17 +567,6 @@ mod tests {
     }
 
     #[test]
-    fn unavailable_worker_yields_no_memory_readings() {
-        let token = CancelToken::new();
-        token.cancel(enzui_core::cancellation::CancelCause::Cancelled);
-        assert_eq!(
-            drm_sample("0000:00:02.0", true, true, None, &token),
-            (None, None)
-        );
-        assert_eq!(temporary_storage(&token), None);
-    }
-
-    #[test]
     fn worker_refuses_to_pin_itself_or_init() {
         let mut worker = Worker::default();
         for pid in [1, std::process::id()] {

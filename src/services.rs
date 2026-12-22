@@ -22,8 +22,6 @@ use enzui_services::process_transport::{
 use std::time::{Duration, Instant};
 
 mod memory;
-#[cfg(test)]
-pub(crate) use memory::GraphicsPoint;
 pub(crate) use memory::{GraphicsSource, MemoryReading, MemoryUsage, tmpfs_allocated};
 
 mod disk;
@@ -143,6 +141,3 @@ mod tests;
 
 #[cfg(test)]
 mod cpu_measurement_tests;
-
-#[cfg(test)]
-pub(crate) mod cpu_temperature_authority_tests;

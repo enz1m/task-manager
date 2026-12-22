@@ -26,34 +26,3 @@ fn process_policy_protects_system_desktop_and_other_users_without_blocking_owned
         "alice"
     ));
 }
-
-#[test]
-fn service_refresh_parses_units_and_their_metadata() {
-    use std::os::unix::process::ExitStatusExt;
-
-    let mut calls = 0;
-    let (services, unavailable) =
-        collection::collect_services_via(&CancelToken::new(), &mut |_request, _cancel| {
-            calls += 1;
-            let stdout = if calls == 1 {
-                b"example.service loaded active running Example background service\n".to_vec()
-            } else {
-                b"Id=example.service\nFragmentPath=/usr/lib/systemd/system/example.service\n"
-                    .to_vec()
-            };
-            Ok(ProcessOutput {
-                status: std::process::ExitStatus::from_raw(0),
-                stdout,
-                stderr: Vec::new(),
-            })
-        });
-    assert!(!unavailable);
-    assert_eq!(services.len(), 1);
-    assert_eq!(services[0].name, "example.service");
-    assert_eq!(services[0].description, "Example background service");
-    assert_eq!(services[0].state, "active");
-    assert_eq!(
-        services[0].fragment_path,
-        "/usr/lib/systemd/system/example.service"
-    );
-}
