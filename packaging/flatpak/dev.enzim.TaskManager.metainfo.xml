@@ -81,7 +81,16 @@
   <url type="bugtracker">https://github.com/enz1m/task-manager/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/enz1m/task-manager/9dafec352f15e5279841579dbff18d6b06a99854/docs/screenshots/basic-dark.png</image>
+      <caption>Task Manager showing processor use</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/e6a57cf46581ccd19d031a6463f9ef7a858ecc35/docs/screenshots/window-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Task Manager in dark mode</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/e6a57cf46581ccd19d031a6463f9ef7a858ecc35/docs/screenshots/window-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Processes with details of the selected one</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/e6a57cf46581ccd19d031a6463f9ef7a858ecc35/docs/screenshots/processes.png</image>
     </screenshot>
   </screenshots>
 </component>
