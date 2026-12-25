@@ -55,7 +55,7 @@ mod collection;
 pub(crate) mod desktop_names;
 pub(crate) use desktop_names::ProcessKind;
 pub(crate) use desktop_names::{
-    DesktopIndex, classify_process, desktop_app_index, display_process_name,
+    DesktopIndex, classify_process, desktop_app_dirs, desktop_app_index, display_process_name,
     is_obvious_helper_process, kind_for_owner, match_desktop_app,
 };
 mod summaries;

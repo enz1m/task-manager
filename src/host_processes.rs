@@ -3,10 +3,12 @@ use crate::services::{
     GpuBusy, LinuxProcessSignalBackend, PinnedProcess, ProcessData, ProcessSignalBackend,
     ProcessTarget, Signal, SignalFailure, XeCollector,
 };
+use crate::view::app_icon::AppIcon;
 use enzui_core::cancellation::CancelToken;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -17,6 +19,10 @@ pub(crate) const HELPER_ARGUMENT: &str = "--host-process-worker";
 const REQUEST_LIMIT: usize = 1024;
 const RESPONSE_LIMIT: usize = 16 * 1024 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(1);
+/// New icons in one sample stop here; the next sample carries on.
+const ICON_BYTES: usize = 2 * 1024 * 1024;
+/// Reading icons must leave a sample well inside `CALL_TIMEOUT`.
+const ICON_TIME: Duration = Duration::from_millis(200);
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 #[derive(Deserialize, Serialize)]
@@ -39,6 +45,8 @@ enum Request {
 pub(crate) struct Sample {
     pub rows: Vec<ProcessData>,
     pub threads: u64,
+    /// Icons of the applications no earlier sample had.
+    pub icons: Vec<(String, AppIcon)>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -49,6 +57,7 @@ struct PinIdentity {
 
 #[derive(Default)]
 struct Worker {
+    icons_sent: HashSet<String>,
     xe: XeCollector,
     pin: Option<(Box<dyn PinnedProcess>, PinIdentity)>,
 }
@@ -466,6 +475,7 @@ impl Worker {
             Request::Sample => {
                 let (rows, _) = crate::services::collect_processes_local(&CancelToken::new());
                 Response::Sample(Sample {
+                    icons: self.new_icons(&rows, AppIcon::read),
                     rows,
                     threads: crate::services::collect_thread_total(),
                 })
@@ -500,6 +510,34 @@ impl Worker {
                     .and_then(|(pin, _)| pin.has_exited()),
             ),
         }
+    }
+
+    fn new_icons(
+        &mut self,
+        rows: &[ProcessData],
+        read: impl Fn(&str) -> Option<AppIcon>,
+    ) -> Vec<(String, AppIcon)> {
+        let mut icons = Vec::new();
+        let mut bytes = 0;
+        let started = Instant::now();
+        for name in rows
+            .iter()
+            .flat_map(|row| [Some(&row.name), row.application_name.as_ref()])
+            .flatten()
+        {
+            if bytes >= ICON_BYTES || started.elapsed() >= ICON_TIME {
+                break;
+            }
+            if self.icons_sent.contains(name) {
+                continue;
+            }
+            self.icons_sent.insert(name.clone());
+            if let Some(icon) = read(name) {
+                bytes += icon.bytes.len();
+                icons.push((name.clone(), icon));
+            }
+        }
+        icons
     }
 
     fn pin(&mut self, pid: u32) -> Result<PinIdentity, SignalFailure> {
@@ -564,6 +602,25 @@ mod tests {
         let mut output = Vec::new();
         assert!(write_packet(&mut output, &Request::Sample, 1).is_err());
         assert!(output.is_empty());
+    }
+
+    #[test]
+    fn each_application_icon_is_sent_once() {
+        let mut worker = Worker::default();
+        let rows = ["Files", "bash"].map(|name| ProcessData {
+            name: name.into(),
+            application_name: Some("Files".into()),
+            ..Default::default()
+        });
+        let read = |name: &str| {
+            (name == "Files").then(|| AppIcon {
+                svg: true,
+                bytes: b"<svg/>".to_vec(),
+            })
+        };
+        let names = |icons: Vec<(String, AppIcon)>| icons.into_iter().map(|icon| icon.0);
+        assert!(names(worker.new_icons(&rows, read)).eq(["Files"]));
+        assert!(worker.new_icons(&rows, read).is_empty());
     }
 
     #[test]
