@@ -6,20 +6,15 @@ Inspect applications, processes, services and system performance. Built with [en
 
 <table>
   <tr>
-    <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Task Manager — CPU · light"></a><br><sub>CPU · light</sub></td>
-    <td align="center"><a href="docs/screenshots/basic-dark.png"><img src="docs/screenshots/basic-dark.png" width="200" alt="Task Manager — Process details · dark"></a><br><sub>Process details · dark</sub></td>
-    <td align="center"><a href="docs/screenshots/lavender.png"><img src="docs/screenshots/lavender.png" width="200" alt="Task Manager — Memory"></a><br><sub>Memory</sub></td>
-    <td align="center"><a href="docs/screenshots/sage.png"><img src="docs/screenshots/sage.png" width="200" alt="Task Manager — Services"></a><br><sub>Services</sub></td>
+    <td align="center"><a href="docs/screenshots/window-light.png"><img src="docs/screenshots/window-light.png" width="390" alt="Task Manager showing processor use, light"></a><br><sub>Light</sub></td>
+    <td align="center"><a href="docs/screenshots/window-dark.png"><img src="docs/screenshots/window-dark.png" width="390" alt="Task Manager showing processor use, dark"></a><br><sub>Dark</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="docs/screenshots/ember.png"><img src="docs/screenshots/ember.png" width="200" alt="Task Manager — GPU"></a><br><sub>GPU</sub></td>
-    <td align="center"><a href="docs/screenshots/lagoon.png"><img src="docs/screenshots/lagoon.png" width="200" alt="Task Manager — Network"></a><br><sub>Network</sub></td>
-    <td align="center"><a href="docs/screenshots/precision.png"><img src="docs/screenshots/precision.png" width="200" alt="Task Manager — CPU"></a><br><sub>CPU</sub></td>
-    <td align="center"><a href="docs/screenshots/comfort.png"><img src="docs/screenshots/comfort.png" width="200" alt="Task Manager — Processes"></a><br><sub>Processes</sub></td>
+    <td colspan="2" align="center"><a href="docs/screenshots/processes.png"><img src="docs/screenshots/processes.png" width="390" alt="Task Manager: processes with details of the selected one"></a><br><sub>Processes with details of the selected one</sub></td>
   </tr>
 </table>
 
-Click a screenshot to enlarge.
+Click a screenshot to enlarge. The screenshots show example data.
 
 ## Features
 
