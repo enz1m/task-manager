@@ -38,8 +38,8 @@
         },
         {
           "type": "archive",
-          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.23/task-manager-cargo-vendor-0.1.23.tar.xz",
-          "sha256": "cf0cbe4fdcea997c4bca35cb3a53fc316fd86590756c2ae108a68543b028610d",
+          "url": "https://github.com/enz1m/task-manager/releases/download/v0.1.24/task-manager-cargo-vendor-0.1.24.tar.xz",
+          "sha256": "e188acaa84da04ef2ff08a66bf72149c8bf6ca874c58b3f066cb67695d71761f",
           "strip-components": 1
         },
         {

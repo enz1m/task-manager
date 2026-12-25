@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.24 — 2026-12-26
+
+- Processes shows the icons of the apps.
+- The name of a graphics card shows its maker only once.
+
 ## 0.1.23 — 2026-12-23
 
 - Every tab stays reachable in a narrow window.
