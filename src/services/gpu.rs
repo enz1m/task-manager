@@ -319,6 +319,8 @@ impl GpuCollector {
             (Some(vendor), Some(product)) => {
                 let maker = gpu_vendor_name(&format!("{vendor:04x}"));
                 match pci_device_name(vendor, product) {
+                    // Some models already carry the maker, such as "Intel Graphics".
+                    Some(model) if model.starts_with(maker) => model,
                     Some(model) => format!("{maker} {model}"),
                     None => format!("{maker} ({vendor:04X}:{product:04X})"),
                 }
