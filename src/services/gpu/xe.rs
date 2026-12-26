@@ -1,7 +1,9 @@
 use super::{FrequencyProxy, GpuBusy, decimal, read_frequency};
-use std::collections::BTreeMap;
+use crate::services::ProcessData;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 const ENGINES: [&str; 5] = ["rcs", "bcs", "vcs", "vecs", "ccs"];
 type Client = [Engine; ENGINES.len()];
@@ -15,37 +17,113 @@ struct Engine {
 
 #[derive(Default)]
 pub(crate) struct XeCollector {
+    processes: HashMap<u32, u64>,
     pci_slot: String,
     clients: BTreeMap<u64, Client>,
+    descriptors: BTreeMap<(String, u64), PathBuf>,
+    discovered: Option<Instant>,
+    memory: bool,
+    cycles: bool,
+    ram: super::ram::IntelRam,
 }
 
 impl XeCollector {
-    pub(crate) fn collect(&mut self, proc_root: &Path, pci_slot: &str) -> Option<GpuBusy> {
-        if self.pci_slot != pci_slot {
+    pub(crate) fn new_processes(&mut self, rows: &[ProcessData]) -> Option<Vec<u32>> {
+        let mut current = HashMap::with_capacity(rows.len());
+        let mut new = Vec::new();
+        for row in rows {
+            let Ok(pid) = row.pid.parse::<u32>() else {
+                continue;
+            };
+            if self.processes.get(&pid) != Some(&row.start_time_ticks) {
+                new.push(pid);
+            }
+            current.insert(pid, row.start_time_ticks);
+        }
+        self.processes = current;
+        // A launch burst must fit the host worker's bounded packet. None requests a full scan.
+        (new.len() <= 64).then_some(new)
+    }
+
+    pub(crate) fn collect(
+        &mut self,
+        proc_root: &Path,
+        pci_slot: &str,
+        memory: bool,
+        cycles: bool,
+        new_pids: Option<&[u32]>,
+    ) -> (Option<GpuBusy>, Option<u64>) {
+        self.collect_at(
+            proc_root,
+            pci_slot,
+            memory,
+            cycles,
+            new_pids,
+            Instant::now(),
+        )
+    }
+
+    fn collect_at(
+        &mut self,
+        proc_root: &Path,
+        pci_slot: &str,
+        memory: bool,
+        cycles: bool,
+        new_pids: Option<&[u32]>,
+        now: Instant,
+    ) -> (Option<GpuBusy>, Option<u64>) {
+        if self.pci_slot != pci_slot || self.memory != memory || self.cycles != cycles {
             self.clients.clear();
+            self.discovered = None;
+            self.memory = memory;
+            self.cycles = cycles;
             pci_slot.clone_into(&mut self.pci_slot);
         }
+        let discover = new_pids.is_none()
+            || self
+                .discovered
+                .is_none_or(|last| now.saturating_duration_since(last) >= Duration::from_secs(5));
+        if !discover && !cycles {
+            return (None, self.ram.estimate());
+        }
         let mut clients = BTreeMap::new();
-        if let Ok(processes) = fs::read_dir(proc_root) {
-            for process in processes.flatten() {
-                if process.file_name().to_str().and_then(decimal).is_none() {
-                    continue;
-                }
-                let Ok(descriptors) = fs::read_dir(process.path().join("fdinfo")) else {
-                    continue;
-                };
-                for descriptor in descriptors.flatten() {
-                    let Ok(text) = fs::read_to_string(descriptor.path()) else {
-                        continue;
-                    };
-                    if let Some((id, counters)) = parse_client(&text, pci_slot) {
-                        // A shared DRM file can appear under multiple FDs and PIDs.
-                        clients.entry(id).or_insert(counters);
-                    }
-                }
+        let mut ram = super::ram::IntelRam::default();
+        let mut descriptors = BTreeMap::new();
+        let mut observe = |path: PathBuf, expected: Option<&(String, u64)>| {
+            let Ok(text) = fs::read_to_string(&path) else {
+                return;
+            };
+            let Some(key) = client_key(&text) else { return };
+            if expected.is_some_and(|id| id != &key) || descriptors.contains_key(&key) {
+                return;
+            }
+            let for_ram = memory && key.0 == super::ram::INTEL_SLOT;
+            let for_cycles = cycles && key.0 == pci_slot;
+            if !for_ram && !for_cycles {
+                return;
+            }
+            if for_ram {
+                ram.observe(&text);
+            }
+            if for_cycles && let Some((id, counters)) = parse_client(&text, pci_slot) {
+                clients.insert(id, counters);
+            }
+            descriptors.insert(key, path);
+        };
+        if discover {
+            self.discovered = Some(now);
+            discover_drm(proc_root, |path| observe(path, None));
+        } else {
+            // Xe utilization needs deltas between ticks, even when RAM comes from meminfo.
+            for (key, path) in &self.descriptors {
+                observe(path.clone(), Some(key));
+            }
+            for pid in new_pids.unwrap_or_default() {
+                discover_process(&proc_root.join(pid.to_string()), |path| observe(path, None));
             }
         }
-
+        self.descriptors = descriptors;
+        self.ram = ram;
         let mut utilization = [None; ENGINES.len()];
         for (id, current) in &mut clients {
             if let Some(previous) = self.clients.get(id) {
@@ -60,12 +138,49 @@ impl XeCollector {
         self.clients = clients;
         // Report the busiest engine class across the readable clients. Independent
         // engine classes can run concurrently, so their percentages cannot be added.
-        utilization
+        let busy = utilization
             .into_iter()
             .flatten()
             .reduce(f64::max)
-            .map(|fraction| GpuBusy((fraction.min(1.0) * 100.0).round() as u8))
+            .map(|fraction| GpuBusy((fraction.min(1.0) * 100.0).round() as u8));
+        (busy, self.ram.estimate())
     }
+}
+
+fn discover_drm(root: &Path, mut visit: impl FnMut(PathBuf)) {
+    let Ok(processes) = fs::read_dir(root) else {
+        return;
+    };
+    for process in processes.flatten() {
+        if process.file_name().to_str().and_then(decimal).is_none() {
+            continue;
+        }
+        discover_process(&process.path(), &mut visit);
+    }
+}
+
+fn discover_process(process: &Path, mut visit: impl FnMut(PathBuf)) {
+    let Ok(fds) = fs::read_dir(process.join("fd")) else {
+        return;
+    };
+    for fd in fds.flatten() {
+        if fs::read_link(fd.path()).is_ok_and(|target| target.starts_with("/dev/dri")) {
+            visit(process.join("fdinfo").join(fd.file_name()));
+        }
+    }
+}
+
+fn client_key(text: &str) -> Option<(String, u64)> {
+    let field = |key| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(key))
+            .map(str::trim)
+    };
+    matches!(field("drm-driver:")?, "i915" | "xe").then_some(())?;
+    Some((
+        field("drm-pdev:")?.to_owned(),
+        decimal(field("drm-client-id:")?)?,
+    ))
 }
 
 impl Engine {

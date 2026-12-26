@@ -66,6 +66,9 @@ fn titlebar<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
             crate::i18n::display("Keyboard Shortcuts"),
             Message::OpenShortcuts,
         ),
+        crate::about::INFO.action(Message::AppAbout(
+            enzui_widgets::about_dialog::AboutAction::Show,
+        )),
     ];
 
     enz_title_bar()

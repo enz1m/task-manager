@@ -69,7 +69,7 @@ pub(crate) const PROCESS_COLUMNS: &[Column] = &[
     Column::new("rss", "Memory", 1.8),
     Column::new("pid", "PID", 1.3),
     Column::new("user", "User", 2.0),
-    Column::new("state", "State", 1.4),
+    Column::new("state", "State", 1.9),
 ];
 
 /// Every service-table column.

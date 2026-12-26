@@ -1,19 +1,24 @@
 //! Responsive row counts and geometry budgets for tables and Performance charts.
 //!
-//! Window-width rungs use the default sizing scale. Search collapse is measured
+//! Window-width rungs use the default sizing scale at the current text size. Search collapse is measured
 //! independently by its titlebar widget. Performance budgets combine row-box
 //! estimates with the supplied spacing scale; tables publish their vertical viewport.
 
 use iced::Size;
 
+/// A length that has to hold text, in logical px at the current text size.
+fn text_px(px: f32) -> f32 {
+    enzui_theme::text_scale::effective().apply_px(px)
+}
+
 /// Window-width threshold for compact columns and sidebar drawers, in logical px.
 pub(crate) fn mobile_breakpoint() -> f32 {
-    enzui_theme::SizingTokens::default().layout_switch_stack
+    text_px(enzui_theme::SizingTokens::default().layout_switch_stack)
 }
 
 /// Window-width threshold below which the table and inspector stack, in logical px.
 pub(crate) fn tablet_breakpoint() -> f32 {
-    enzui_theme::SizingTokens::default().layout_switch_compact
+    text_px(enzui_theme::SizingTokens::default().layout_switch_compact)
 }
 
 /// Width of an inspector beside the table, in logical px.
@@ -201,7 +206,7 @@ pub(crate) fn stacked_inspector_width(window_width: f32) -> f32 {
 /// Narrowest a value column (PID, memory, state…) gets before the name column yields.
 const MIN_VALUE_COLUMN_WIDTH: f32 = 88.0;
 /// Narrowest the name column gets when value columns claim their minimum.
-const MIN_NAME_COLUMN_WIDTH: f32 = 140.0;
+const MIN_NAME_COLUMN_WIDTH: f32 = 104.0;
 
 /// Estimate horizontal tracks from window width, stock page insets, and inspector placement.
 /// A non-positive or non-finite total weight distributes width equally.
@@ -216,6 +221,7 @@ pub(crate) fn table_column_widths(
         0.0
     };
     let width = (window.width - inspector - page_chrome_width()).max(200.0);
+    let min_value = text_px(MIN_VALUE_COLUMN_WIDTH);
     let total: f32 = weights.iter().sum();
     if total > 0.0 && total.is_finite() {
         let mut widths: Vec<f32> = weights
@@ -230,9 +236,9 @@ pub(crate) fn table_column_widths(
             .map_or(0, |(i, _)| i);
         let mut deficit = 0.0;
         for (i, w) in widths.iter_mut().enumerate() {
-            if i != primary && *w < MIN_VALUE_COLUMN_WIDTH {
-                deficit += MIN_VALUE_COLUMN_WIDTH - *w;
-                *w = MIN_VALUE_COLUMN_WIDTH;
+            if i != primary && *w < min_value {
+                deficit += min_value - *w;
+                *w = min_value;
             }
         }
         if let Some(w) = widths.get_mut(primary) {

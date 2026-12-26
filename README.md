@@ -2,22 +2,19 @@
 
 Inspect applications, processes, services and system performance. Built with [enzUI](https://github.com/enz1m/enzui).
 
+[Task Manager on enzim.dev](https://enzim.dev/apps/task-manager)
+
 <table>
   <tr>
-    <td align="center"><a href="docs/screenshots/basic-light.png"><img src="docs/screenshots/basic-light.png" width="200" alt="Task Manager — CPU · light"></a><br><sub>CPU · light</sub></td>
-    <td align="center"><a href="docs/screenshots/basic-dark.png"><img src="docs/screenshots/basic-dark.png" width="200" alt="Task Manager — Process details · dark"></a><br><sub>Process details · dark</sub></td>
-    <td align="center"><a href="docs/screenshots/lavender.png"><img src="docs/screenshots/lavender.png" width="200" alt="Task Manager — Memory"></a><br><sub>Memory</sub></td>
-    <td align="center"><a href="docs/screenshots/sage.png"><img src="docs/screenshots/sage.png" width="200" alt="Task Manager — Services"></a><br><sub>Services</sub></td>
+    <td align="center"><a href="docs/screenshots/window-light.png"><img src="docs/screenshots/window-light.png" width="390" alt="Task Manager showing processor use, light"></a><br><sub>Light</sub></td>
+    <td align="center"><a href="docs/screenshots/window-dark.png"><img src="docs/screenshots/window-dark.png" width="390" alt="Task Manager showing processor use, dark"></a><br><sub>Dark</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="docs/screenshots/ember.png"><img src="docs/screenshots/ember.png" width="200" alt="Task Manager — GPU"></a><br><sub>GPU</sub></td>
-    <td align="center"><a href="docs/screenshots/lagoon.png"><img src="docs/screenshots/lagoon.png" width="200" alt="Task Manager — Network"></a><br><sub>Network</sub></td>
-    <td align="center"><a href="docs/screenshots/precision.png"><img src="docs/screenshots/precision.png" width="200" alt="Task Manager — CPU"></a><br><sub>CPU</sub></td>
-    <td align="center"><a href="docs/screenshots/comfort.png"><img src="docs/screenshots/comfort.png" width="200" alt="Task Manager — Processes"></a><br><sub>Processes</sub></td>
+    <td colspan="2" align="center"><a href="docs/screenshots/processes.png"><img src="docs/screenshots/processes.png" width="390" alt="Task Manager: processes with details of the selected one"></a><br><sub>Processes with details of the selected one</sub></td>
   </tr>
 </table>
 
-Click a screenshot to enlarge.
+Click a screenshot to enlarge. The screenshots show example data.
 
 ## Features
 
@@ -56,6 +53,32 @@ Use `cargo build --release --locked` for an optimized binary.
 ## Files and desktop integration
 
 Task Manager does not register document formats. It reads Linux process and system information; destructive actions require an explicit user action.
+
+## Reading the memory graph
+
+Used is total RAM minus available RAM. Both lines use total RAM as their
+scale. On supported integrated GPUs, the second line shows active graphics
+memory when available. The reclaimable pool is shown separately and is
+excluded from the graphics line. These readings help explain
+Used and can overlap other accounting. They do not form a partition of RAM.
+
+- On integrated-only systems, Task Manager reads `GPUActive` and `GPUReclaim`
+  independently from Linux memory statistics. The reuse pool can shrink
+  under pressure.
+- Without an active counter or on mixed systems, the graphics estimate uses
+  GTT allocations on recognised AMD APUs and readable Intel DRM clients at
+  `0000:00:02.0`. It counts each client once and includes only the largest
+  shared contribution per region. Distinct shared buffers and unreadable
+  clients can be missed. GTT allocations may include evictable pages.
+  Changes of source start a new graphics trace.
+- Xe utilization checks known clients and newly observed processes each
+  tick. A full scan every five seconds finds new descriptors in processes
+  that were already running. A utilization delta needs two readings.
+- Temporary files count allocated blocks on distinct tmpfs mounts at
+  `/tmp`, `/dev/shm`, `/run/user` and numeric user runtime directories.
+  When swap is in use, some blocks may be on disk.
+- With no recognised integrated GPU, the page retains its original RAM,
+  swap and optional RAM-backed `/tmp` readings.
 
 ## Requirements and limits
 

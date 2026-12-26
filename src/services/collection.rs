@@ -7,6 +7,7 @@ pub(crate) fn collect_processes_with(cancellation: &CancelToken) -> (Vec<Process
         match crate::host_processes::sample(cancellation) {
             Some(sample) => {
                 PROCESS_THREAD_TOTAL.store(sample.threads, std::sync::atomic::Ordering::Relaxed);
+                crate::view::app_icon::add_host_icons(sample.icons);
                 let empty = sample.rows.is_empty();
                 return (sample.rows, empty);
             }
@@ -146,7 +147,7 @@ pub(crate) fn collect_processes_in(
             action_allowed,
             cpu,
             memory: format_percent(&percent_of(rss_kib, mem_total_kib)),
-            rss: format_mib(rss_kib),
+            rss: format_memory(rss_kib),
             user,
             state: decode_process_state(&state),
             kind,
@@ -567,7 +568,7 @@ mod application_tree_tests {
             kernel_uid: Some(1000),
             start_time_ticks: u64::from(pid),
             rss_kib: Some(kib),
-            rss: format_mib(kib),
+            rss: format_memory(kib),
             cpu: cpu.into(),
             ..Default::default()
         }

@@ -1,9 +1,10 @@
-use super::{DeviceGpuFacts, ResourceData, format_bytes, gpu_vendor_name};
+use super::{DeviceGpuFacts, GraphicsSource, ResourceData, format_bytes, gpu_vendor_name};
 use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
+mod ram;
 mod xe;
 pub(crate) use xe::XeCollector;
 
@@ -186,6 +187,9 @@ pub(crate) struct GpuReading {
     busy: Option<GpuBusy>,
     frequency: Option<FrequencyProxy>,
     memory: GpuMemory,
+    pub(super) graphics_ram: Option<(GraphicsSource, u64)>,
+    pub(super) integrated: bool,
+    pub(super) integrated_only: bool,
     temperature: Option<GpuTemperature>,
 }
 
@@ -284,35 +288,13 @@ const RC6_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(2
 impl GpuCollector {
     // Select the lowest numeric card initially, retaining its device identity
     // across enumeration changes instead of following a newly inserted card.
-    pub(super) fn collect_in(&mut self, root: &Path) -> GpuReading {
-        self.collect_at(root, Path::new("/proc"), std::time::Instant::now())
-    }
-
-    pub(super) fn collect_at(
+    pub(super) fn collect_with(
         &mut self,
         root: &Path,
-        proc_root: &Path,
-        now: std::time::Instant,
+        active_counter: bool,
+        sample: impl FnOnce(&mut XeCollector, &str, bool, bool) -> (Option<GpuBusy>, Option<u64>),
     ) -> GpuReading {
-        self.collect_with(root, now, |collector, slot| {
-            collector.collect(proc_root, slot)
-        })
-    }
-
-    pub(super) fn collect_with_xe(
-        &mut self,
-        root: &Path,
-        utilization: impl FnOnce(&str) -> Option<GpuBusy>,
-    ) -> GpuReading {
-        self.collect_with(root, std::time::Instant::now(), |_, slot| utilization(slot))
-    }
-
-    fn collect_with(
-        &mut self,
-        root: &Path,
-        now: std::time::Instant,
-        utilization: impl FnOnce(&mut XeCollector, &str) -> Option<GpuBusy>,
-    ) -> GpuReading {
+        let now = std::time::Instant::now();
         let Ok(cards) = adapters(root) else {
             self.xe = XeCollector::default();
             return GpuReading::default();
@@ -337,6 +319,8 @@ impl GpuCollector {
             (Some(vendor), Some(product)) => {
                 let maker = gpu_vendor_name(&format!("{vendor:04x}"));
                 match pci_device_name(vendor, product) {
+                    // Some models already carry the maker, such as "Intel Graphics".
+                    Some(model) if model.starts_with(maker) => model,
                     Some(model) => format!("{maker} {model}"),
                     None => format!("{maker} ({vendor:04X}:{product:04X})"),
                 }
@@ -344,14 +328,44 @@ impl GpuCollector {
             _ => "Graphics adapter".to_owned(),
         };
         let is_xe = fs::read_link(device.join("driver")).is_ok_and(|driver| driver.ends_with("xe"));
-        if !is_xe || self.selected.as_ref() != Some(&adapter.key) {
+        if self.selected.as_ref() != Some(&adapter.key) {
             self.xe = XeCollector::default();
         }
+        let intel = cards.iter().any(ram::integrated_intel);
+        let amd: Vec<_> = cards
+            .iter()
+            .filter(|card| ram::integrated_amd(card))
+            .collect();
+        let integrated = intel || !amd.is_empty();
+        let integrated_only = cards.len() == amd.len() + usize::from(intel);
+        let fallback = integrated && !(integrated_only && active_counter);
+        let slot = if is_xe {
+            device.file_name().and_then(|name| name.to_str())
+        } else {
+            (intel && fallback).then_some(ram::INTEL_SLOT)
+        };
+        let (busy, intel_ram) = slot
+            .map(|slot| sample(&mut self.xe, slot, fallback && intel, is_xe))
+            .unwrap_or_default();
+        let amd_ram = fallback
+            .then(|| {
+                amd.iter()
+                    .filter_map(|card| {
+                        decimal(
+                            &fs::read_to_string(card.key.device.join("mem_info_gtt_used")).ok()?,
+                        )
+                    })
+                    .try_fold(0u64, u64::checked_add)
+            })
+            .flatten()
+            .filter(|n| *n > 0);
+        let graphics_ram = match (intel_ram, amd_ram) {
+            (Some(i), Some(a)) => i.checked_add(a).map(|n| (GraphicsSource::ClientsAndGtt, n)),
+            (Some(i), None) => Some((GraphicsSource::Clients, i)),
+            (None, Some(a)) => Some((GraphicsSource::Gtt, a)),
+            _ => None,
+        };
         let (busy, frequency) = if is_xe {
-            let busy = device
-                .file_name()
-                .and_then(|name| name.to_str())
-                .and_then(|pci_slot| utilization(&mut self.xe, pci_slot));
             (busy, xe::frequency(device))
         } else {
             // A missing direct percentage falls back to the fraction of time outside RC6.
@@ -416,6 +430,9 @@ impl GpuCollector {
             busy,
             frequency,
             memory,
+            graphics_ram,
+            integrated,
+            integrated_only,
             temperature,
         }
     }

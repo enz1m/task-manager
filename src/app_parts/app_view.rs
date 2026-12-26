@@ -2,6 +2,9 @@ use super::*;
 
 impl App {
     pub(crate) fn view(&self) -> Element<'_, Message> {
+        crate::about::INFO.host(self.model.about_open, self.main_view(), Message::AppAbout)
+    }
+    fn main_view(&self) -> Element<'_, Message> {
         static READY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if std::env::var("ENZUI_CAPTURE_READY").as_deref() == Ok("1")
             && self.session.startup_settled()

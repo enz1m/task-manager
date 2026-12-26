@@ -314,7 +314,8 @@ fn inspector_panel<'a>(
         .complete_rows(TextSize::Body.line_height_px())
         .into();
     let close = enzui_widgets::toolbar_icon::enz_toolbar_icon("x", Message::CloseInspector)
-        .label(crate::i18n::display("Close details"))
+        .aria_label(crate::i18n::display("Close details"))
+        .tooltip("")
         .id(iced::advanced::widget::Id::new(
             "task-manager-inspector-close",
         ))
@@ -414,6 +415,7 @@ pub(crate) fn memory_fields<'a>(
 ) -> Element<'a, Message> {
     let row_memory = memory.clone();
     let row_share = memory_share.clone();
+    let field_width = enzui_theme::text_scale::effective().apply_px(MEMORY_FIELD_WIDTH);
     enz_view_that_fits(vec![
         Box::new(move || {
             row![
@@ -425,7 +427,7 @@ pub(crate) fn memory_fields<'a>(
                     sizing,
                     spacing,
                 ))
-                .width(MEMORY_FIELD_WIDTH),
+                .width(field_width),
                 container(labelled_action_value(
                     "Of total RAM",
                     Field::MemoryShare,
@@ -434,7 +436,7 @@ pub(crate) fn memory_fields<'a>(
                     sizing,
                     spacing,
                 ))
-                .width(MEMORY_FIELD_WIDTH),
+                .width(field_width),
             ]
             .mirrored(crate::i18n::rtl())
             .spacing(spacing.sm())
@@ -542,11 +544,6 @@ fn labelled_action_value<'a>(
         rhythm.value_size,
         rhythm.value_box,
     ))
-    .padding(if crate::i18n::rtl() {
-        iced::Padding::ZERO.right(spacing.xs())
-    } else {
-        iced::Padding::ZERO.left(spacing.xs())
-    })
     .width(Length::Fill);
     enz_labeled_content(crate::i18n::display(label))
         .control(control)

@@ -2,6 +2,7 @@
 
 #![deny(unconditional_recursion)]
 
+mod about;
 #[cfg(test)]
 mod action_owner_tests;
 mod actions;

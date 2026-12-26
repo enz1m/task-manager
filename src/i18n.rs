@@ -8,20 +8,7 @@ mod vocabulary;
 
 pub(crate) const ENGLISH: &str = include_str!("../assets/locales/en-US.ftl");
 
-/// Bundled translations by language tag; English is the fallback.
-const TRANSLATIONS: [(&str, &str); 11] = [
-    ("en-GB", include_str!("../assets/locales/en-GB.ftl")),
-    ("ar", include_str!("../assets/locales/ar.ftl")),
-    ("de", include_str!("../assets/locales/de.ftl")),
-    ("es", include_str!("../assets/locales/es.ftl")),
-    ("fr", include_str!("../assets/locales/fr.ftl")),
-    ("hu", include_str!("../assets/locales/hu.ftl")),
-    ("it", include_str!("../assets/locales/it.ftl")),
-    ("nl", include_str!("../assets/locales/nl.ftl")),
-    ("pl", include_str!("../assets/locales/pl.ftl")),
-    ("pt-BR", include_str!("../assets/locales/pt-BR.ftl")),
-    ("sv", include_str!("../assets/locales/sv.ftl")),
-];
+include!(concat!(env!("OUT_DIR"), "/embedded_locales.rs"));
 
 pub(crate) fn from_environment() -> Localizer {
     let localizer = make_localizer(localization::preferred_locales());
@@ -36,9 +23,13 @@ pub(crate) fn from_environment() -> Localizer {
 pub(crate) fn make_localizer(preferred: Vec<localization::Locale>) -> Localizer {
     let mut catalog = CatalogBuilder::new();
     for (locale, source) in std::iter::once(("en-US", ENGLISH)).chain(TRANSLATIONS) {
-        catalog
-            .add_resource(locale, source)
-            .expect("embedded app catalog must be valid");
+        if locale == "en-US" {
+            catalog
+                .add_resource(locale, source)
+                .expect("valid English catalog");
+        } else if let Err(error) = catalog.add_resource(locale, source) {
+            eprintln!("warning: skipping invalid locale {locale:?}: {error}");
+        }
     }
     Localizer::new(catalog.build(), preferred, localization::Locale::default())
 }

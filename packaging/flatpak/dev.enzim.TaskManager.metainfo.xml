@@ -21,6 +21,12 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.23" date="2026-12-23">
+      <description><p>Every tab stays reachable in a narrow window. Large memory use is shown in GiB. Process details, resource names and summary labels stay readable at larger text sizes. Everything in the app grows with the text size you choose in Settings. Menus are calmer and wide enough for their text, and tooltips appear only where an icon needs explaining. The new texts are available in all supported languages.</p></description>
+    </release>
+    <release version="0.1.22" date="2026-12-20"><description><p>Choose About Task Manager from the menu to see the app version, licence, website and source code.</p></description></release>
+    <release version="0.1.21" date="2026-12-20"><description><p>This update includes enzUI support for clearing search fields and more even borders around full-width content.</p></description></release>
+    <release version="0.1.20" date="2026-12-18"><description><p>The memory graph separates reclaimable graphics memory from used RAM and shows graphics usage on supported GPUs.</p></description></release>
     <release version="0.1.19" date="2026-12-16"><description><p>Screen readers can now see and read the app. The app now uses the 26.08 Freedesktop runtime.</p></description></release>
     <release version="0.1.18" date="2026-12-16"><description><p>The app command is now enzim-task-manager, and integration with the desktop uses the dev.enzim service names.</p></description></release>
     <release version="0.1.17" date="2026-12-15"><description><p>The app ID is now dev.enzim.TaskManager.</p></description></release>
@@ -75,7 +81,16 @@
   <url type="bugtracker">https://github.com/enz1m/task-manager/issues</url>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/enz1m/task-manager/9dafec352f15e5279841579dbff18d6b06a99854/docs/screenshots/basic-dark.png</image>
+      <caption>Task Manager showing processor use</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/58615e870a3ca40c965b41f1bf6c72dd6a6bf9f3/docs/screenshots/window-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Task Manager in dark mode</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/58615e870a3ca40c965b41f1bf6c72dd6a6bf9f3/docs/screenshots/window-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Processes with details of the selected one</caption>
+      <image>https://raw.githubusercontent.com/enz1m/task-manager/58615e870a3ca40c965b41f1bf6c72dd6a6bf9f3/docs/screenshots/processes.png</image>
     </screenshot>
   </screenshots>
 </component>

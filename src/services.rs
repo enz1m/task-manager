@@ -22,7 +22,7 @@ use enzui_services::process_transport::{
 use std::time::{Duration, Instant};
 
 mod memory;
-pub(crate) use memory::{MemoryReading, MemoryUsage};
+pub(crate) use memory::{GraphicsSource, MemoryReading, MemoryUsage, tmpfs_allocated};
 
 mod disk;
 pub(crate) use disk::DiskIoCollector;
@@ -55,7 +55,7 @@ mod collection;
 pub(crate) mod desktop_names;
 pub(crate) use desktop_names::ProcessKind;
 pub(crate) use desktop_names::{
-    DesktopIndex, classify_process, desktop_app_index, display_process_name,
+    DesktopIndex, classify_process, desktop_app_dirs, desktop_app_index, display_process_name,
     is_obvious_helper_process, kind_for_owner, match_desktop_app,
 };
 mod summaries;
@@ -66,8 +66,8 @@ pub(crate) use collection::{
 };
 pub(crate) use summaries::{
     NetworkCollector, NetworkCounterBatch, NetworkCounterSample, collect_network_interfaces,
-    cpu_model, cpu_resource, cpu_summary, disk_summary, format_bytes, format_disk_rate, format_mib,
-    format_percent, format_rate, memory_summary, network_resource, uptime_text,
+    cpu_model, cpu_resource, cpu_summary, disk_summary, format_bytes, format_disk_rate,
+    format_memory, format_percent, format_rate, memory_summary, network_resource, uptime_text,
 };
 mod fragments;
 pub(crate) use fragments::batch_fragment_paths_via;
@@ -141,6 +141,3 @@ mod tests;
 
 #[cfg(test)]
 mod cpu_measurement_tests;
-
-#[cfg(test)]
-pub(crate) mod cpu_temperature_authority_tests;

@@ -47,6 +47,20 @@ impl MemoryUsage {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GraphicsSource {
+    Active,
+    Clients,
+    Gtt,
+    ClientsAndGtt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct GraphicsPoint {
+    pub(crate) basis_points: u16,
+    pub(crate) source: GraphicsSource,
+}
+
 /// Independent RAM and optional swap measurements from one meminfo read.
 /// Missing or invalid fields invalidate their pair, not the other pair. RAM
 /// requires positive total capacity; an explicit zero/zero swap pair is valid.
@@ -55,6 +69,10 @@ pub(crate) struct MemoryReading {
     ram: Option<MemoryUsage>,
     swap: Option<MemoryUsage>,
     tmpfs_allocated: Option<u64>,
+    integrated: bool,
+    active: Option<u64>,
+    reclaimable: Option<u64>,
+    graphics: Option<(GraphicsSource, u64)>,
 }
 
 impl MemoryReading {
@@ -65,13 +83,75 @@ impl MemoryReading {
         Self {
             ram: capacity(text, "MemTotal", "MemAvailable").filter(|usage| usage.total_bytes > 0),
             swap: capacity(text, "SwapTotal", "SwapFree"),
-            tmpfs_allocated: None,
+            active: field_bytes(text, "GPUActive"),
+            reclaimable: field_bytes(text, "GPUReclaim"),
+            ..Self::default()
         }
     }
 
     pub(super) fn with_tmpfs(mut self, allocated: Option<u64>) -> Self {
         self.tmpfs_allocated = allocated;
         self
+    }
+
+    pub(super) fn has_active_counter(self) -> bool {
+        self.active.is_some()
+    }
+
+    pub(super) fn with_graphics(mut self, gpu: &super::GpuReading) -> Self {
+        self.integrated = gpu.integrated;
+        if !gpu.integrated_only {
+            self.reclaimable = None;
+        }
+        // Global counters include discrete adapters' system allocations on hybrid machines.
+        self.graphics = self
+            .active
+            .filter(|_| gpu.integrated_only)
+            .map(|bytes| (GraphicsSource::Active, bytes))
+            .or(gpu.graphics_ram)
+            .filter(|&(_, bytes)| bytes > 0 && self.ram.is_some_and(|ram| bytes <= ram.used_bytes));
+        self
+    }
+
+    pub(crate) fn graphics_point(self) -> Option<GraphicsPoint> {
+        let total = u128::from(self.ram?.total_bytes);
+        let (source, bytes) = self.graphics?;
+        Some(GraphicsPoint {
+            source,
+            basis_points: ((u128::from(bytes) * 10000 + total / 2) / total) as u16,
+        })
+    }
+
+    fn breakdown(self) -> Vec<(String, String)> {
+        let mut rows = Vec::new();
+        if let Some((source, bytes)) = self.graphics {
+            let size = format_bytes(bytes);
+            let value = if source == GraphicsSource::Active {
+                size
+            } else {
+                crate::i18n::message("tm-about-size", &[("size", crate::i18n::argument(&size))])
+            };
+            rows.push(("Graphics".into(), value));
+        }
+        if let Some(bytes) = self.tmpfs_allocated {
+            let size = format_bytes(bytes);
+            let no_swap = self.swap.is_some_and(|swap| swap.used_bytes == 0);
+            let value = if no_swap {
+                size
+            } else {
+                crate::i18n::message(
+                    "tm-tmpfs-ram-or-swap",
+                    &[("size", crate::i18n::argument(&size))],
+                )
+            };
+            let label = match (self.integrated, no_swap) {
+                (false, _) => "RAM-backed /tmp",
+                (true, true) => "Temporary files (in memory)",
+                (true, false) => "Temporary files",
+            };
+            rows.push((label.into(), value));
+        }
+        rows
     }
 
     pub(crate) fn ram(self) -> Option<MemoryUsage> {
@@ -104,6 +184,19 @@ impl MemoryReading {
                 |usage| format_bytes(value(usage)),
             )
         };
+        let extra_stats = self.breakdown();
+        let extra_heading = (self.integrated && !extra_stats.is_empty()).then_some(
+            if self
+                .graphics
+                .is_some_and(|(source, _)| source != GraphicsSource::Active)
+                || (self.tmpfs_allocated.is_some()
+                    && self.swap.is_none_or(|swap| swap.used_bytes != 0))
+            {
+                "Memory details"
+            } else {
+                "Included in Used"
+            },
+        );
         ResourceData {
             id: "memory".to_owned(),
             name: "Memory".to_owned(),
@@ -136,20 +229,12 @@ impl MemoryReading {
             stat5_value: swap_value(MemoryUsage::available_bytes),
             stat6_label: "Swap Total".to_owned(),
             stat6_value: swap_value(MemoryUsage::total_bytes),
-            stat7_label: self
-                .tmpfs_allocated
-                .map_or_else(String::new, |_| "RAM-backed /tmp".into()),
-            stat7_value: self.tmpfs_allocated.map_or_else(String::new, |bytes| {
-                let size = format_bytes(bytes);
-                if self.swap.is_some_and(|swap| swap.used_bytes == 0) {
-                    size
-                } else {
-                    crate::i18n::message(
-                        "tm-tmpfs-ram-or-swap",
-                        &[("size", crate::i18n::argument(&size))],
-                    )
-                }
-            }),
+            reclaimable_graphics: self
+                .reclaimable
+                .filter(|&n| n > 0 && self.integrated)
+                .map(format_bytes),
+            extra_stats,
+            extra_heading,
             ..ResourceData::default()
         }
     }
@@ -185,12 +270,54 @@ pub(super) fn parse_kib(value: &str) -> Option<u64> {
     Some(kib)
 }
 
-pub(super) fn tmpfs_allocated() -> Option<u64> {
+pub(crate) fn tmpfs_allocated(integrated: bool) -> Option<u64> {
+    let mounts = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
+    allocated_mounts(&mounts, integrated, allocated)
+}
+
+fn allocated_mounts(
+    mounts: &str,
+    integrated: bool,
+    mut read: impl FnMut(&str, &str) -> Option<u64>,
+) -> Option<u64> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut total = 0u64;
+    for line in mounts.lines() {
+        let Some((device, path)) = temporary_mount(line) else {
+            continue;
+        };
+        if (integrated || path == "/tmp")
+            && !seen.contains(device)
+            && let Some(bytes) = read(path, line)
+        {
+            seen.insert(device);
+            total = total.checked_add(bytes)?;
+        }
+    }
+    (!seen.is_empty()).then_some(total)
+}
+
+fn temporary_mount(line: &str) -> Option<(&str, &str)> {
+    let (mount, filesystem) = line.split_once(" - ")?;
+    let mut fields = mount.split_ascii_whitespace();
+    let device = fields.nth(2)?;
+    let root = fields.next()?;
+    let path = fields.next()?;
+    let user_runtime = path
+        .strip_prefix("/run/user/")
+        .is_some_and(|uid| !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()));
+    (root == "/"
+        && (matches!(path, "/tmp" | "/dev/shm" | "/run/user") || user_runtime)
+        && filesystem.split_ascii_whitespace().next() == Some("tmpfs"))
+    .then_some((device, path))
+}
+
+fn allocated(path: &str, line: &str) -> Option<u64> {
     use rustix::fs::{Mode, OFlags, fstatvfs, open};
     use std::os::fd::AsRawFd;
 
     let fd = open(
-        "/tmp",
+        path,
         OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
     )
@@ -200,28 +327,12 @@ pub(super) fn tmpfs_allocated() -> Option<u64> {
     let mount_id = descriptor
         .lines()
         .find_map(|line| line.strip_prefix("mnt_id:"))?
-        .trim()
-        .parse()
-        .ok()?;
-    let mounts = std::fs::read_to_string("/proc/self/mountinfo").ok()?;
-    if !is_tmpfs_root(&mounts, mount_id) {
+        .trim();
+    if line.split_ascii_whitespace().next()? != mount_id {
         return None;
     }
     let size = fstatvfs(&fd).ok()?;
     // An unbounded tmpfs reports zero capacity.
     (size.f_blocks > 0).then_some(())?;
     (size.f_blocks.checked_sub(size.f_bfree)?).checked_mul(size.f_frsize)
-}
-
-fn is_tmpfs_root(mounts: &str, id: u64) -> bool {
-    mounts.lines().any(|line| {
-        let Some((mount, filesystem)) = line.split_once(" - ") else {
-            return false;
-        };
-        let mut fields = mount.split_ascii_whitespace();
-        fields.next().and_then(|value| value.parse::<u64>().ok()) == Some(id)
-            && fields.nth(2) == Some("/")
-            && fields.next() == Some("/tmp")
-            && filesystem.split_ascii_whitespace().next() == Some("tmpfs")
-    })
 }

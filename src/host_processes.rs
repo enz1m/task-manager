@@ -3,10 +3,12 @@ use crate::services::{
     GpuBusy, LinuxProcessSignalBackend, PinnedProcess, ProcessData, ProcessSignalBackend,
     ProcessTarget, Signal, SignalFailure, XeCollector,
 };
+use crate::view::app_icon::AppIcon;
 use enzui_core::cancellation::CancelToken;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -17,12 +19,22 @@ pub(crate) const HELPER_ARGUMENT: &str = "--host-process-worker";
 const REQUEST_LIMIT: usize = 1024;
 const RESPONSE_LIMIT: usize = 16 * 1024 * 1024;
 const CALL_TIMEOUT: Duration = Duration::from_secs(1);
+/// New icons in one sample stop here; the next sample carries on.
+const ICON_BYTES: usize = 2 * 1024 * 1024;
+/// Reading icons must leave a sample well inside `CALL_TIMEOUT`.
+const ICON_TIME: Duration = Duration::from_millis(200);
 const RETRY_DELAY: Duration = Duration::from_secs(5);
 
 #[derive(Deserialize, Serialize)]
 enum Request {
     Sample,
-    XeUtilization(String),
+    DrmSample {
+        slot: String,
+        memory: bool,
+        cycles: bool,
+        new_pids: Option<Vec<u32>>,
+    },
+    TemporaryStorage,
     Details(ProcessTarget),
     Pin(u32),
     Send(Signal),
@@ -33,6 +45,8 @@ enum Request {
 pub(crate) struct Sample {
     pub rows: Vec<ProcessData>,
     pub threads: u64,
+    /// Icons of the applications no earlier sample had.
+    pub icons: Vec<(String, AppIcon)>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -43,6 +57,7 @@ struct PinIdentity {
 
 #[derive(Default)]
 struct Worker {
+    icons_sent: HashSet<String>,
     xe: XeCollector,
     pin: Option<(Box<dyn PinnedProcess>, PinIdentity)>,
 }
@@ -50,7 +65,8 @@ struct Worker {
 #[derive(Deserialize, Serialize)]
 enum Response {
     Sample(Sample),
-    XeUtilization(Option<i32>),
+    DrmSample(Option<i32>, Option<u64>),
+    TemporaryStorage(Option<u64>),
     Details(Reading),
     Pinned(Result<PinIdentity, SignalFailure>),
     Sent(Result<(), SignalFailure>),
@@ -293,16 +309,41 @@ pub(crate) fn sample(token: &CancelToken) -> Option<Sample> {
     })
 }
 
-pub(crate) fn xe_utilization(slot: &str, token: &CancelToken) -> Option<GpuBusy> {
+pub(crate) fn temporary_storage(token: &CancelToken) -> Option<u64> {
     sample_with(
-        Request::XeUtilization(slot.to_owned()),
+        Request::TemporaryStorage,
         token,
         |response| match response {
-            Response::XeUtilization(percent) => Some(percent.and_then(GpuBusy::from_percent)),
+            Response::TemporaryStorage(bytes) => Some(bytes),
             _ => None,
         },
     )
     .flatten()
+}
+
+pub(crate) fn drm_sample(
+    slot: &str,
+    memory: bool,
+    cycles: bool,
+    new_pids: Option<Vec<u32>>,
+    token: &CancelToken,
+) -> (Option<GpuBusy>, Option<u64>) {
+    sample_with(
+        Request::DrmSample {
+            slot: slot.to_owned(),
+            memory,
+            cycles,
+            new_pids,
+        },
+        token,
+        |response| match response {
+            Response::DrmSample(percent, ram) => {
+                Some((percent.and_then(GpuBusy::from_percent), ram))
+            }
+            _ => None,
+        },
+    )
+    .unwrap_or_default()
 }
 
 fn sample_with<T>(
@@ -434,15 +475,29 @@ impl Worker {
             Request::Sample => {
                 let (rows, _) = crate::services::collect_processes_local(&CancelToken::new());
                 Response::Sample(Sample {
+                    icons: self.new_icons(&rows, AppIcon::read),
                     rows,
                     threads: crate::services::collect_thread_total(),
                 })
             }
-            Request::XeUtilization(slot) => Response::XeUtilization(
-                self.xe
-                    .collect(Path::new("/proc"), &slot)
-                    .map(GpuBusy::percent),
-            ),
+            Request::TemporaryStorage => {
+                Response::TemporaryStorage(crate::services::tmpfs_allocated(true))
+            }
+            Request::DrmSample {
+                slot,
+                memory,
+                cycles,
+                new_pids,
+            } => {
+                let (busy, ram) = self.xe.collect(
+                    Path::new("/proc"),
+                    &slot,
+                    memory,
+                    cycles,
+                    new_pids.as_deref(),
+                );
+                Response::DrmSample(busy.map(GpuBusy::percent), ram)
+            }
             Request::Details(target) => {
                 Response::Details(process_details::collect_local(&target, &CancelToken::new()))
             }
@@ -455,6 +510,34 @@ impl Worker {
                     .and_then(|(pin, _)| pin.has_exited()),
             ),
         }
+    }
+
+    fn new_icons(
+        &mut self,
+        rows: &[ProcessData],
+        read: impl Fn(&str) -> Option<AppIcon>,
+    ) -> Vec<(String, AppIcon)> {
+        let mut icons = Vec::new();
+        let mut bytes = 0;
+        let started = Instant::now();
+        for name in rows
+            .iter()
+            .flat_map(|row| [Some(&row.name), row.application_name.as_ref()])
+            .flatten()
+        {
+            if bytes >= ICON_BYTES || started.elapsed() >= ICON_TIME {
+                break;
+            }
+            if self.icons_sent.contains(name) {
+                continue;
+            }
+            self.icons_sent.insert(name.clone());
+            if let Some(icon) = read(name) {
+                bytes += icon.bytes.len();
+                icons.push((name.clone(), icon));
+            }
+        }
+        icons
     }
 
     fn pin(&mut self, pid: u32) -> Result<PinIdentity, SignalFailure> {
@@ -519,6 +602,25 @@ mod tests {
         let mut output = Vec::new();
         assert!(write_packet(&mut output, &Request::Sample, 1).is_err());
         assert!(output.is_empty());
+    }
+
+    #[test]
+    fn each_application_icon_is_sent_once() {
+        let mut worker = Worker::default();
+        let rows = ["Files", "bash"].map(|name| ProcessData {
+            name: name.into(),
+            application_name: Some("Files".into()),
+            ..Default::default()
+        });
+        let read = |name: &str| {
+            (name == "Files").then(|| AppIcon {
+                svg: true,
+                bytes: b"<svg/>".to_vec(),
+            })
+        };
+        let names = |icons: Vec<(String, AppIcon)>| icons.into_iter().map(|icon| icon.0);
+        assert!(names(worker.new_icons(&rows, read)).eq(["Files"]));
+        assert!(worker.new_icons(&rows, read).is_empty());
     }
 
     #[test]

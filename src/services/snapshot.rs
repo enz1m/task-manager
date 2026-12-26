@@ -23,8 +23,9 @@ pub(crate) struct ResourceData {
     pub(crate) stat5_value: String,
     pub(crate) stat6_label: String,
     pub(crate) stat6_value: String,
-    pub(crate) stat7_label: String,
-    pub(crate) stat7_value: String,
+    pub(crate) reclaimable_graphics: Option<String>,
+    pub(crate) extra_heading: Option<&'static str>,
+    pub(crate) extra_stats: Vec<(String, String)>,
     pub(crate) selected: bool,
 }
 
@@ -297,6 +298,7 @@ impl ServiceData {
 pub(crate) struct GraphPointData {
     pub(crate) user: i32,
     pub(crate) system: i32,
+    pub(crate) graphics: Option<memory::GraphicsPoint>,
     /// When this sample was taken, as a monotonic offset from the model's
     /// epoch, independent of wall-clock adjustments.
     pub(crate) at: Duration,
@@ -499,11 +501,17 @@ pub(crate) fn collect_snapshot_with_data(
     let start = std::time::Instant::now();
     let cpu_breakdown = collect_cpu_breakdown();
     let thread_total = collect_thread_total();
-    let memory = memory_summary();
     let uptime = uptime_text();
     let disk = disk_summary();
     let network_interfaces = collect_network_interfaces();
-    let gpu = gpu_summary(token);
+    let memory = memory_summary();
+    let gpu = gpu_summary(token, memory.has_active_counter(), &processes);
+    let allocated = if crate::host_processes::in_flatpak() && gpu.integrated {
+        crate::host_processes::temporary_storage(token)
+    } else {
+        tmpfs_allocated(gpu.integrated)
+    };
+    let memory = memory.with_graphics(&gpu).with_tmpfs(allocated);
     // The system's online CPUs: available_parallelism counts only the ones this process may run
     // on (a phone app sits in Android's top-app cpuset, which leaves a core out: "7" beside the
     // topology's "8 logical processors")

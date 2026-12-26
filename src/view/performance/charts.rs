@@ -359,7 +359,7 @@ pub(crate) fn history_area_chart(
     let series = Series::from_points(SeriesId(0), points);
     let latest = history.last().map(|p| p.user + p.system);
 
-    enz_area_chart(crate::i18n::message(
+    let chart = enz_area_chart(crate::i18n::message(
         "tm-name-history-e2095d",
         &[("arg0", crate::i18n::argument(&crate::i18n::display(name)))],
     ))
@@ -370,7 +370,24 @@ pub(crate) fn history_area_chart(
     .x_tick_formatter(format_seconds_tick)
     .width(Length::Fill)
     .height(height)
-    .push(series)
+    .push(series);
+
+    let Some(current) = history.last().and_then(|point| point.graphics) else {
+        return chart;
+    };
+    let start = history
+        .iter()
+        .rposition(|p| p.graphics.is_none_or(|g| g.source != current.source))
+        .map_or(0, |i| i + 1);
+    let graphics = &history[start..];
+    let Some(newest) = graphics.last() else {
+        return chart;
+    };
+    let points = graphics.iter().filter_map(|point| {
+        let age = newest.at.saturating_sub(point.at).as_secs_f64();
+        Some((-age, f64::from(point.graphics?.basis_points) / 100.0))
+    });
+    chart.push(Series::from_points(SeriesId(1), points))
 }
 
 pub(super) fn live_disk_history_chart<'a>(

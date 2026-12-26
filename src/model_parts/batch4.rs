@@ -132,6 +132,7 @@ impl Model {
                 GraphPointData {
                     user: cpu.busy_percent(),
                     system: 0,
+                    graphics: None,
                     at,
                 },
             ),
@@ -145,6 +146,7 @@ impl Model {
                 GraphPointData {
                     user: memory.used_percent(),
                     system: 0,
+                    graphics: self.snapshot.memory_reading.graphics_point(),
                     at,
                 },
             ),
@@ -159,6 +161,7 @@ impl Model {
                     GraphPointData {
                         user: read,
                         system: write,
+                        graphics: None,
                         at,
                     },
                 );
@@ -172,6 +175,7 @@ impl Model {
                 GraphPointData {
                     user: busy.percent(),
                     system: 0,
+                    graphics: None,
                     at,
                 },
             ),
@@ -206,6 +210,7 @@ impl Model {
                     GraphPointData {
                         user: throughput,
                         system: 0,
+                        graphics: None,
                         at,
                     },
                 ),

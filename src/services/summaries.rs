@@ -75,7 +75,6 @@ impl NetworkCollector {
 
 pub(crate) fn memory_summary() -> MemoryReading {
     memory_summary_with(|| fs::read_to_string("/proc/meminfo"))
-        .with_tmpfs(super::memory::tmpfs_allocated())
 }
 
 pub(crate) fn memory_summary_with(read: impl FnOnce() -> std::io::Result<String>) -> MemoryReading {
@@ -260,11 +259,14 @@ pub(crate) fn network_resource(iface: &NetworkReading) -> ResourceData {
     iface.resource()
 }
 
-pub(crate) fn format_mib(kib: u64) -> String {
+pub(crate) fn format_memory(kib: u64) -> String {
+    let mib = kib as f64 / 1024.0;
     if kib == 0 {
         "0 KiB".to_owned()
+    } else if mib < 1024.0 {
+        format!("{mib:.1} MiB")
     } else {
-        format!("{:.1} MiB", kib as f64 / 1024.0)
+        format!("{:.1} GiB", mib / 1024.0)
     }
 }
 

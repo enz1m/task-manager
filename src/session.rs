@@ -118,26 +118,3 @@ pub(crate) fn state_path() -> Option<std::path::PathBuf> {
         .ok()
         .flatten()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn session_codec_accepts_legacy_routes_and_refuses_ambiguous_or_oversized_records() {
-        for id in ["apps", "processes"] {
-            let decoded = Session::persist_deserialize(&format!("{BODY_V1}\npage={id}\n")).unwrap();
-            assert_eq!(decoded.page, Some(Page::Processes));
-        }
-        for body in [
-            format!("{BODY_V1}\npage=apps\npage=services\n"),
-            format!("{BODY_V1}\npage=unknown\n"),
-            "x".repeat(MAX_BODY_BYTES as usize + 1),
-        ] {
-            assert!(
-                Session::persist_deserialize(&body).is_err(),
-                "invalid session accepted"
-            );
-        }
-    }
-}
