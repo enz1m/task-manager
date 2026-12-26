@@ -88,11 +88,13 @@ impl CpuTemperatureSensor {
             .file_name()
             .unwrap_or_default()
             .to_string_lossy();
-        let label = self.label.as_deref().unwrap_or("unlabelled");
-        format!(
-            "{class}/{entry} • {} • {} • {label}",
-            self.chip_or_zone, self.channel
-        )
+        match self.label.as_deref().filter(|l| !l.is_empty()) {
+            Some(label) => format!(
+                "{class}/{entry} • {} • {} • {label}",
+                self.chip_or_zone, self.channel
+            ),
+            None => format!("{class}/{entry} • {} • {}", self.chip_or_zone, self.channel),
+        }
     }
 }
 

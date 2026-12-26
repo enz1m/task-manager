@@ -133,9 +133,16 @@ pub(crate) fn device_stats(facts: &DeviceFacts, resource: &ResourceData) -> Vec<
         .collect();
     if resource.id == "cpu" && resource.stat6_label == "Temperature" && !resource.detail.is_empty()
     {
+        // Keep raw thermal/hwmon sysfs paths out of the compact phone summary; show a
+        // friendly label while preserving the full sensor path on desktop.
+        let value = if enzui_widgets::phone::is_phone() {
+            "CPU temperature".to_owned()
+        } else {
+            resource.detail.clone()
+        };
         stats.push(Stat {
             label: "Temperature sensor".to_owned(),
-            value: resource.detail.clone(),
+            value,
             additional_values: Vec::new(),
             icon: icon_for_label("Temperature"),
         });
