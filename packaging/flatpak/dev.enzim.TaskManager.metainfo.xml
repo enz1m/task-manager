@@ -21,6 +21,9 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.25" date="2026-12-26">
+      <description><p>In full screen, the app reaches every edge of the screen.</p></description>
+    </release>
     <release version="0.1.24" date="2026-12-26">
       <description><p>Processes shows the icons of the apps. The name of a graphics card shows its maker only once.</p></description>
     </release>
