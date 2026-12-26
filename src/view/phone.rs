@@ -12,11 +12,11 @@ use crate::view::{inspector, table};
 /// Phone layout: a large title, the resources as chips (the desktop sidebar), the page, and the
 /// three sections in a bottom navigation bar
 pub(super) fn shell<'a>(model: &'a Model, theme: &'a EnzTheme) -> Element<'a, Message> {
-    use enzui_widgets::phone::{NavItem, enz_chip_bar, enz_header_button, enz_large_title, enz_phone_frame};
+    use enzui_widgets::phone::{NavItem, enz_chip_bar, enz_header_button, enz_root_header, enz_phone_frame};
     let titles = ["Performance", "Processes", "Services"];
     let current = super::shell::switcher_index(model.active);
     let details = model.inspector_open && model.active.has_searchable_list();
-    let mut header = iced::widget::column![enz_large_title(
+    let mut header = iced::widget::column![enz_root_header(
         crate::i18n::display(titles[current]),
         vec![enz_header_button("refresh-cw", Message::Refresh)],
     )];

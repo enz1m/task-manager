@@ -225,7 +225,8 @@ fn y_gutter_for(
     let ticks = nice_ticks(domain.0, domain.1, Y_TICK_TARGET);
     let step = tick_step(&ticks);
     let font = chart_label_font(&theme.iced_theme());
-    let size = TextSize::Caption.px();
+    // (at the text size the chart draws its labels with)
+    let size = TextSize::Caption.resolve_size(None);
     let widest = ticks
         .iter()
         .map(|&value| label_width(&formatter(value, step), size, font))
