@@ -133,19 +133,21 @@ pub(crate) fn device_stats(facts: &DeviceFacts, resource: &ResourceData) -> Vec<
         .collect();
     if resource.id == "cpu" && resource.stat6_label == "Temperature" && !resource.detail.is_empty()
     {
-        // Keep raw thermal/hwmon sysfs paths out of the compact phone summary; show a
-        // friendly label while preserving the full sensor path on desktop.
+        // On phones, omit the row when there is only a raw thermal/hwmon sysfs path
+        // without a real sensor label; desktop preserves the full technical description.
         let value = if enzui_widgets::phone::is_phone() {
-            "CPU temperature".to_owned()
+            phone_temperature_sensor_name(&resource.detail).map(str::to_owned)
         } else {
-            resource.detail.clone()
+            Some(resource.detail.clone())
         };
-        stats.push(Stat {
-            label: "Temperature sensor".to_owned(),
-            value,
-            additional_values: Vec::new(),
-            icon: icon_for_label("Temperature"),
-        });
+        if let Some(value) = value {
+            stats.push(Stat {
+                label: "Temperature sensor".to_owned(),
+                value,
+                additional_values: Vec::new(),
+                icon: icon_for_label("Temperature"),
+            });
+        }
     }
     if resource.id.starts_with("network") && !resource.detail.is_empty() {
         stats.push(Stat {
@@ -206,4 +208,46 @@ pub(crate) fn icon_for_label(label: &str) -> Option<String> {
         _ => return None,
     };
     Some(name.to_owned())
+}
+
+/// Extracts a human-readable sensor name for the phone CPU summary, returning `None`
+/// when `detail` is only a raw `thermal/` or `hwmon/` sysfs path without a real label.
+fn phone_temperature_sensor_name(detail: &str) -> Option<&str> {
+    let trimmed = detail.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("thermal/") || trimmed.starts_with("hwmon/") {
+        let mut parts = trimmed.split(" • ");
+        let _class = parts.next();
+        let _chip = parts.next();
+        let _channel = parts.next();
+        return parts.next().map(str::trim).filter(|label| !label.is_empty());
+    }
+    Some(trimmed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::phone_temperature_sensor_name;
+
+    #[test]
+    fn phone_sensor_name_omits_unlabelled_sysfs_paths() {
+        assert_eq!(
+            phone_temperature_sensor_name("thermal/thermal_zone0 • cpu-thermal • temp"),
+            None
+        );
+        assert_eq!(
+            phone_temperature_sensor_name("hwmon/hwmon0 • k10temp • temp1_input"),
+            None
+        );
+        assert_eq!(
+            phone_temperature_sensor_name("hwmon/hwmon0 • k10temp • temp1_input • Tdie"),
+            Some("Tdie")
+        );
+        assert_eq!(
+            phone_temperature_sensor_name("Package id 0"),
+            Some("Package id 0")
+        );
+    }
 }
