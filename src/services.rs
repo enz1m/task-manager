@@ -42,6 +42,34 @@ pub(crate) use prefetch_types::{
     PrefetchStatus, PrefetchWorker, RouteBudget, SERVICE_LOG_DEADLINE, SERVICES_STDOUT_MAX_BYTES,
     SNAPSHOT_HELPER_DEADLINE, SYSTEMCTL_EXE, run_request,
 };
+pub(crate) fn service_request(
+    tool: &'static str,
+    stdout: usize,
+    stderr: usize,
+    deadline: Duration,
+) -> ProcessRequest {
+    let request =
+        |program| ProcessRequest::new(program, StdinPolicy::Null, stdout, stderr, deadline);
+    if !crate::host_processes::in_flatpak() {
+        return request(tool);
+    }
+    let mut command = request("/usr/bin/flatpak-spawn").args([
+        "--host",
+        "--watch-bus",
+        "--directory=/",
+        "--clear-env",
+        "--env=LC_ALL=C",
+        "--",
+        tool,
+    ]);
+    for name in ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"] {
+        if let Some(value) = std::env::var_os(name) {
+            command = command.env(name, value);
+        }
+    }
+    command
+}
+
 mod prefetch_pool;
 pub(crate) use prefetch_pool::{PrefetchOwner, run_prefetch_jobs};
 static NETWORK_PREVIOUS: OnceLock<Mutex<NetworkCollector>> = OnceLock::new();

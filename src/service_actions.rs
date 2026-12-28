@@ -1,8 +1,6 @@
 use crate::services::ServiceData;
 use enzui_core::cancellation::CancelToken;
-use enzui_services::process_transport::{
-    self, ProcessErrorKind, ProcessOutput, ProcessRequest, StdinPolicy,
-};
+use enzui_services::process_transport::{self, ProcessErrorKind, ProcessOutput, ProcessRequest};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -226,15 +224,9 @@ impl Backend for System {
     }
 }
 fn request(budget: Duration) -> ProcessRequest {
-    ProcessRequest::new(
-        "/usr/bin/systemctl",
-        StdinPolicy::Null,
-        16 * 1024,
-        16 * 1024,
-        budget,
-    )
-    .env("LC_ALL", "C")
-    .current_dir("/")
+    crate::services::service_request("/usr/bin/systemctl", 16 * 1024, 16 * 1024, budget)
+        .env("LC_ALL", "C")
+        .current_dir("/")
 }
 fn invoke(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput, Failure> {
     let output = process_transport::run(request, cancel).map_err(|error| match error.kind() {

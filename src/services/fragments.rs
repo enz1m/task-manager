@@ -76,9 +76,8 @@ fn uncached_fragment_paths_via(
     if names.is_empty() {
         return Some(map);
     }
-    let request = ProcessRequest::new(
+    let request = crate::services::service_request(
         SYSTEMCTL_EXE,
-        StdinPolicy::Null,
         FRAGMENT_STDOUT_MAX_BYTES,
         HELPER_STDERR_MAX_BYTES,
         deadline,

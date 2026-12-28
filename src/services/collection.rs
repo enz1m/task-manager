@@ -441,15 +441,15 @@ pub(crate) fn collect_services_budgeted_via(
     run: &mut impl FnMut(ProcessRequest, &CancelToken) -> Result<ProcessOutput, ProcessError>,
 ) -> (Vec<ServiceData>, bool) {
     let budget = RouteBudget::new(route_deadline);
-    let request = ProcessRequest::new(
+    let request = crate::services::service_request(
         SYSTEMCTL_EXE,
-        StdinPolicy::Null,
         SERVICES_STDOUT_MAX_BYTES,
         HELPER_STDERR_MAX_BYTES,
         budget.remaining(),
     )
     .args([
         "list-units",
+        "--plain",
         "--type=service",
         "--all",
         "--no-legend",

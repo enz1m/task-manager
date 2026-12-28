@@ -21,9 +21,8 @@ pub(crate) fn journal_tail_caption() -> String {
 }
 
 pub(crate) fn journal_request(scope_flag: &str, unit: &str, deadline: Duration) -> ProcessRequest {
-    ProcessRequest::new(
+    crate::services::service_request(
         JOURNALCTL_EXE,
-        StdinPolicy::Null,
         SERVICE_LOG_MAX_BYTES,
         HELPER_STDERR_MAX_BYTES,
         deadline,
