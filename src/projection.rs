@@ -62,6 +62,7 @@ pub(crate) fn process_matches(p: &ProcessData, query: &str) -> bool {
         .as_deref()
         .is_some_and(|name| contains_normalized(name, query))
         || contains_normalized(&p.name, query)
+        || contains_normalized(&p.command_line, query)
         || p.pid.contains(query)
         || contains_normalized(&p.user, query)
 }
