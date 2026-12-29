@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.27 — 2026-12-29
+
+- Task Manager asks for your password before it changes a system service, and tells you why some services can’t be changed.
+
 ## 0.1.26 — 2026-12-28
 
 - Find a process by searching its command line.
