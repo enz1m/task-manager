@@ -12,7 +12,8 @@ use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
 
 const PROCESS_BUDGET: Duration = Duration::from_secs(3);
-const SERVICE_BUDGET: Duration = Duration::from_secs(15);
+// Long enough to type a password.
+const SERVICE_BUDGET: Duration = Duration::from_secs(180);
 const SAMPLE_BUDGET: Duration = Duration::from_secs(2);
 const FRESHNESS: Duration = Duration::from_secs(3);
 const SAMPLE_PAUSE: Duration = Duration::from_millis(50);
@@ -737,7 +738,7 @@ impl Actions {
 
     pub(crate) fn status(&self) -> Option<(u64, u64, String, bool, bool)> {
         let current = self.current.as_ref()?;
-        if current.state == State::Succeeded {
+        if current.state == State::Succeeded || current.plainly_refused() {
             return None;
         }
         Some((

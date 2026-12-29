@@ -448,6 +448,10 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("No service selected", "tm-no-service-selected-18c542"),
     ("No service selected.", "tm-no-service-selected-d9833b"),
     ("Nothing to show", "tm-nothing-to-show-bf083e"),
+    (
+        "Nothing was changed. The password was not entered.",
+        "tm-service-no-password",
+    ),
     ("Of total RAM", "tm-of-total-ram-648798"),
     ("Open a page", "tm-open-a-page-3c884e"),
     ("Open files", "tm-open-files-3faecf"),
@@ -483,10 +487,6 @@ pub(super) const LABELS: &[(&str, &str)] = &[
         "tm-processes-services-and-system-resources-1957f1",
     ),
     ("Processor", "tm-processor-54aac6"),
-    (
-        "Protected service: actions disabled",
-        "tm-protected-service-actions-disabled-c2f1d6",
-    ),
     ("QEMU", "tm-qemu-862086"),
     ("RX rate", "tm-rx-rate-3e2c2c"),
     ("Read", "tm-read-9b9a8d"),
@@ -505,6 +505,10 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     (
         "Reconciliation retry sequence exhausted; Keep Open",
         "tm-reconciliation-retry-sequence-exhausted-keep-open-a02915",
+    ),
+    (
+        "Recovery needs this, so it can't be changed.",
+        "tm-service-protected-recovery",
     ),
     ("Refresh", "tm-refresh-0e9161"),
     ("Refreshing…", "tm-refreshing-1c0def"),

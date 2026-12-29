@@ -256,6 +256,7 @@ pub(crate) struct ServiceData {
     pub(crate) memory: String,
     pub(crate) fragment_path: String,
     pub(crate) action_allowed: bool,
+    pub(crate) protection: Option<super::protection::Protection>,
     pub(crate) selected: bool,
 }
 
@@ -271,6 +272,7 @@ impl ServiceData {
             memory: String::new(),
             fragment_path: String::new(),
             action_allowed: false,
+            protection: None,
             selected: false,
         }
     }

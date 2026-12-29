@@ -109,14 +109,14 @@ pub(crate) use signals::{
     process_subject, read_action_proc_file, row_action_allowed,
 };
 mod process_stat;
+pub(crate) mod protection;
 pub(crate) use actions::{ProcessAction, Signal};
 #[cfg(test)]
 pub(crate) use process_stat::is_protected_process;
 pub(crate) use process_stat::{
     ProcessCpuSample, ProcessCpuSamples, ProcessIdentityKey, ProcessStatLine,
-    clock_ticks_per_second, derive_process_identity, is_protected_service, parse_process_stat,
-    parse_process_stat_comm, process_cpu_previous, process_cpu_reading, process_identity_cache,
-    process_uid_in,
+    clock_ticks_per_second, derive_process_identity, parse_process_stat, parse_process_stat_comm,
+    process_cpu_previous, process_cpu_reading, process_identity_cache, process_uid_in,
 };
 mod helper_text;
 pub(crate) use helper_text::{

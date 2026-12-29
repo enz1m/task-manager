@@ -191,7 +191,9 @@ fn service_inspector<'a>(model: &Model, theme: &EnzTheme) -> Element<'a, Message
 
     let body = column![Element::from(fields)];
 
-    let note = (!s.action_allowed).then(|| "Protected service: actions disabled".to_owned());
+    let note = s
+        .protection
+        .map(|protection| crate::i18n::display(protection.reason()));
 
     // Offer only actions valid for the unit's reported state.
     let running = s.is_running();

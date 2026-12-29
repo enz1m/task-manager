@@ -203,6 +203,9 @@ impl State {
                 "Worker result unavailable; target consequence observed, no success claimed".into()
             }
             Self::CredentialsChanged => "Captured target UID changed; nothing signalled".into(),
+            Self::ServiceFailed(failure @ (Failure::NoPassword | Failure::Protected(_))) => {
+                failure.label().into()
+            }
             Self::ServiceFailed(failure) => crate::i18n::message(
                 "tm-service-action-3d87f9",
                 &[("arg0", crate::i18n::argument(&(failure.label())))],
@@ -279,7 +282,12 @@ impl Work {
         let acceptance = match result {
             Ok(()) => Acceptance::Accepted,
             Err(
-                Failure::Denied | Failure::NotFound | Failure::Unavailable | Failure::InvalidUnit,
+                Failure::Denied
+                | Failure::NoPassword
+                | Failure::Protected(_)
+                | Failure::NotFound
+                | Failure::Unavailable
+                | Failure::InvalidUnit,
             ) => Acceptance::Refused,
             Err(Failure::Failed | Failure::Changed) => Acceptance::SettledFailure,
             Err(_) => Acceptance::Unknown,
@@ -351,7 +359,20 @@ impl Attempt {
     pub(super) fn retryable(&self) -> bool {
         self.state != State::Exhausted && (self.state == State::Busy || self.debt.blocks())
     }
+    /// Nothing happened and the reason says it all.
+    pub(super) fn plainly_refused(&self) -> bool {
+        matches!(
+            self.state,
+            State::ServiceFailed(Failure::NoPassword | Failure::Protected(_))
+        )
+    }
     pub(super) fn label(&self) -> String {
+        if self.plainly_refused() {
+            return crate::i18n::display(self.state.label());
+        }
+        if self.state == State::Reconciling && !self.cancellation.is_terminal() {
+            return crate::i18n::display("Waiting for this to finish");
+        }
         let cause = if self.debt.blocks() || self.flight.is_some() {
             match self
                 .work

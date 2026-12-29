@@ -1,4 +1,5 @@
 use crate::services::ServiceData;
+use crate::services::protection::{self, Protection};
 use enzui_core::cancellation::CancelToken;
 use enzui_services::process_transport::{self, ProcessErrorKind, ProcessOutput, ProcessRequest};
 use std::time::Duration;
@@ -35,6 +36,8 @@ impl Verb {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
     Denied,
+    NoPassword,
+    Protected(Protection),
     Unavailable,
     NotFound,
     Changed,
@@ -49,6 +52,8 @@ impl Failure {
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Denied => "permission denied",
+            Self::NoPassword => "Nothing was changed. The password was not entered.",
+            Self::Protected(protection) => protection.reason(),
             Self::Unavailable => "service manager or helper unavailable",
             Self::NotFound => "unit not found",
             Self::Changed => "unit identity or prior state changed",
@@ -209,6 +214,9 @@ impl Backend for System {
         if !valid_unit(unit) {
             return Err(Failure::InvalidUnit);
         }
+        if !protection::helper_missing(cancel) {
+            return ask_and_change(unit, verb, budget, cancel);
+        }
         invoke(
             request(budget).args([
                 "--system",
@@ -228,8 +236,48 @@ fn request(budget: Duration) -> ProcessRequest {
         .env("LC_ALL", "C")
         .current_dir("/")
 }
-fn invoke(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput, Failure> {
-    let output = process_transport::run(request, cancel).map_err(|error| match error.kind() {
+/// Changes a service through the desktop's helper, which asks for a password first.
+fn ask_and_change(
+    unit: &str,
+    verb: Verb,
+    budget: Duration,
+    cancel: &CancelToken,
+) -> Result<(), Failure> {
+    let request = crate::services::service_request("/usr/bin/pkexec", 16 * 1024, 16 * 1024, budget)
+        .args([
+            "--disable-internal-agent",
+            protection::HELPER,
+            verb.as_str(),
+            "system",
+            unit,
+        ]);
+    let output = run(request, cancel)?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(helper_failure(output.status.code(), &output.stdout))
+}
+fn helper_failure(code: Option<i32>, stdout: &[u8]) -> Failure {
+    match code {
+        // pkexec reports a dismissed prompt or a refused password this way.
+        Some(126 | 127) => Failure::NoPassword,
+        Some(3) => {
+            let answer: serde_json::Value = serde_json::from_slice(stdout).unwrap_or_default();
+            match answer["error"].as_str().unwrap_or_default() {
+                "missing" => Failure::NotFound,
+                "invalid" => Failure::InvalidUnit,
+                code => code
+                    .strip_prefix("protected:")
+                    .and_then(Protection::parse)
+                    .map_or(Failure::Failed, Failure::Protected),
+            }
+        }
+        Some(_) => Failure::Failed,
+        None => Failure::Unverifiable,
+    }
+}
+fn run(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput, Failure> {
+    process_transport::run(request, cancel).map_err(|error| match error.kind() {
         ProcessErrorKind::Cancelled(_) => Failure::Cancelled,
         ProcessErrorKind::Deadline => Failure::Timeout,
         ProcessErrorKind::Spawn | ProcessErrorKind::ExecutableAuthority => Failure::Unavailable,
@@ -240,7 +288,10 @@ fn invoke(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput
         | ProcessErrorKind::GroupSignal
         | ProcessErrorKind::Wait => Failure::CleanupPending,
         _ => Failure::Unverifiable,
-    })?;
+    })
+}
+fn invoke(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput, Failure> {
+    let output = run(request, cancel)?;
     if output.status.success() {
         return Ok(output);
     }
@@ -274,4 +325,29 @@ fn invoke(request: ProcessRequest, cancel: &CancelToken) -> Result<ProcessOutput
             Failure::Unverifiable
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_protected_service_is_refused_with_its_reason() {
+        for (unit, reason) in [
+            ("greetd.service", Some(Protection::SignIn)),
+            ("ly.service", Some(Protection::SignIn)),
+            ("user@1000.service", Some(Protection::SignIn)),
+            ("NetworkManager.service", Some(Protection::Network)),
+            ("lyrion.service", None),
+            ("docker.service", None),
+        ] {
+            assert_eq!(protection::without_helper(unit), reason, "{unit}");
+        }
+        assert_eq!(
+            helper_failure(Some(3), br#"{"error":"protected:updates","detail":"x"}"#),
+            Failure::Protected(Protection::Updates)
+        );
+        assert_eq!(helper_failure(Some(126), b""), Failure::NoPassword);
+        assert_eq!(helper_failure(Some(1), b""), Failure::Failed);
+    }
 }

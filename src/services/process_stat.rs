@@ -225,28 +225,3 @@ pub(crate) fn is_protected_process(comm: &str, command: &str) -> bool {
     .iter()
     .any(|needle| lower.contains(needle))
 }
-
-pub(crate) fn is_protected_service(service: &str) -> bool {
-    let lower = service.to_ascii_lowercase();
-    [
-        "display-manager.service",
-        "gdm.service",
-        "gdm3.service",
-        "sddm.service",
-        "lightdm.service",
-        "ly.service",
-        "systemd-logind.service",
-        "dbus.service",
-        "polkit.service",
-        "accounts-daemon.service",
-        "upower.service",
-        "pipewire.service",
-        "pipewire-pulse.service",
-        "wireplumber.service",
-        "xdg-desktop-portal.service",
-        "xdg-desktop-portal-gnome.service",
-        "xdg-desktop-portal-kde.service",
-    ]
-    .iter()
-    .any(|needle| lower == *needle || lower.starts_with(needle.trim_end_matches(".service")))
-}

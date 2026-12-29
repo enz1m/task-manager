@@ -291,6 +291,15 @@ impl Model {
                 )
             }
             PendingAction::StopService { unit } | PendingAction::Service { unit, .. } => {
+                if let Some(protection) = self
+                    .snapshot()
+                    .services
+                    .iter()
+                    .find(|row| row.name == *unit)
+                    .and_then(|row| row.protection)
+                {
+                    return crate::i18n::display(protection.reason());
+                }
                 crate::services::bounded_message(crate::i18n::message(
                     "tm-blocked-ea594d",
                     &[(

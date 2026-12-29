@@ -18,3 +18,10 @@ tm-chart-summary = { $seconds ->
    *[other] { $name } utilisation over the last { $seconds } seconds, currently { $percent }%
     }
 tm-utilization-reading = { $percent }% utilisation
+tm-service-protected-sign-in = This is needed to sign in, so it can't be changed.
+tm-service-protected-network = The network needs this, so it can't be changed.
+tm-service-protected-updates = Updates need this, so it can't be changed.
+tm-service-protected-recovery = Recovery needs this, so it can't be changed.
+tm-service-protected-system = The system needs this, so it can't be changed.
+tm-service-no-password = Nothing was changed. The password was not entered.
+tm-service-waiting = Waiting for this to finish

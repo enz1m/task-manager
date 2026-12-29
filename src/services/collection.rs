@@ -423,7 +423,9 @@ pub(crate) fn format_service_usage(usage: &ServiceUsage) -> (String, String) {
 
 pub(crate) fn collect_services_with(cancellation: &CancelToken) -> (Vec<ServiceData>, bool) {
     let mut run = run_request;
-    collect_services_via(cancellation, &mut run)
+    let (mut rows, failed) = collect_services_via(cancellation, &mut run);
+    super::protection::mark(&mut rows, cancellation);
+    (rows, failed)
 }
 
 pub(crate) fn collect_services_via(
@@ -469,6 +471,7 @@ pub(crate) fn collect_services_budgeted_via(
             continue;
         }
         service_names.push(parts[0].to_owned());
+        let protection = super::protection::without_helper(parts[0]);
         services.push(ServiceData {
             name: parts[0].to_owned(),
             load: parts[1].to_owned(),
@@ -478,7 +481,8 @@ pub(crate) fn collect_services_budgeted_via(
             cpu: String::new(),
             memory: String::new(),
             fragment_path: String::new(),
-            action_allowed: !is_protected_service(parts[0]),
+            action_allowed: protection.is_none(),
+            protection,
             selected: false,
         });
     }

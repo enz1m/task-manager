@@ -169,6 +169,10 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("Temperature", "tm-temperature-b958ce"),
     ("Temperature sensor", "tm-temperature-sensor-d0f03a"),
     (
+        "The network needs this, so it can't be changed.",
+        "tm-service-protected-network",
+    ),
+    (
         "The process list is warming in the background.",
         "tm-the-process-list-is-warming-in-the-background-3fe709",
     ),
@@ -176,7 +180,15 @@ pub(super) const LABELS: &[(&str, &str)] = &[
         "The service list is warming in the background.",
         "tm-the-service-list-is-warming-in-the-background-a6bdb3",
     ),
+    (
+        "The system needs this, so it can't be changed.",
+        "tm-service-protected-system",
+    ),
     ("Theme", "tm-theme-efb52e"),
+    (
+        "This is needed to sign in, so it can't be changed.",
+        "tm-service-protected-sign-in",
+    ),
     ("Threads", "tm-threads-3e42e3"),
     ("Toast", "tm-toast-34b860"),
     ("ToggleAppGroup", "tm-toggleappgroup-aeb900"),
@@ -248,6 +260,10 @@ pub(super) const LABELS: &[(&str, &str)] = &[
         "Unsupported service action",
         "tm-unsupported-service-action-87064d",
     ),
+    (
+        "Updates need this, so it can't be changed.",
+        "tm-service-protected-updates",
+    ),
     ("Uptime", "tm-uptime-d63ab4"),
     ("Usage", "tm-usage-8d5982"),
     ("Use", "tm-use-c36d81"),
@@ -269,6 +285,7 @@ pub(super) const LABELS: &[(&str, &str)] = &[
     ("VmRSS", "tm-vmrss-f1f8cb"),
     ("Waiting for fresh data", "tm-waiting-for-fresh-data-1fc61a"),
     ("Waiting for snapshot", "tm-waiting-for-snapshot-47bb64"),
+    ("Waiting for this to finish", "tm-service-waiting"),
     ("Web Content", "tm-web-content-1d741a"),
     ("Window", "tm-window-19734a"),
     ("WindowMinimized", "tm-windowminimized-cfe66d"),
