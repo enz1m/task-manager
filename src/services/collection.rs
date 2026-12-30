@@ -33,6 +33,91 @@ struct ScannedProcess {
     command: String,
 }
 
+struct MemorySample {
+    at: Instant,
+    rss: u64,
+    pss: Option<u64>,
+}
+
+type MemorySamples = HashMap<(u32, u64), MemorySample>;
+
+fn share_memory(root: &Path, rows: &mut [ScannedProcess], cancel: &CancelToken) {
+    static CACHE: OnceLock<Mutex<MemorySamples>> = OnceLock::new();
+    let Ok(mut cache) = CACHE.get_or_init(Mutex::default).lock() else {
+        return;
+    };
+    let now = Instant::now();
+    let first = cache.is_empty();
+    let mut due = Vec::new();
+    let mut current = MemorySamples::with_capacity(rows.len());
+    for (index, row) in rows.iter_mut().enumerate() {
+        let rss = row.rss_kib;
+        if rss == 0 {
+            continue;
+        }
+        let Ok(pid) = row.pid.parse::<u32>() else {
+            continue;
+        };
+        let key = (pid, row.stat_line.stat.start_time_ticks);
+        let mut priority = rss;
+        if let Some(sample) = cache.remove(&key) {
+            if let Some(pss) = sample.pss {
+                row.rss_kib = rss.saturating_mul(pss) / sample.rss;
+            }
+            let age = now.duration_since(sample.at);
+            let change = rss.abs_diff(sample.rss);
+            current.insert(key, sample);
+            if age < Duration::from_secs(10) {
+                continue;
+            }
+            if change >= 4096 && change >= rss / 5 {
+                priority = priority.saturating_add(change);
+            }
+        }
+        due.push((priority, index, key, rss));
+    }
+    // Reading a rollup walks the process's page tables under its memory lock.
+    // Fill the largest rows first, then bound both reads and elapsed time.
+    due.sort_unstable_by_key(|entry| std::cmp::Reverse(entry.0));
+    // Reserve one slot for an unsampled or long-waiting process.
+    if !first && due.len() > 3 {
+        let oldest = (3..due.len()).min_by_key(|&i| current.get(&due[i].2).map(|sample| sample.at));
+        if let Some(index) = oldest {
+            due.swap(3, index);
+        }
+    }
+    let (limit, millis) = if first { (12, 12) } else { (4, 2) };
+    let start = Instant::now();
+    let mut text = String::new();
+    for (_, index, key, rss) in due.into_iter().take(limit) {
+        if cancel.is_terminal() || start.elapsed() >= Duration::from_millis(millis) {
+            break;
+        }
+        let row = &mut rows[index];
+        let pss = read_pss(root, row, &mut text);
+        row.rss_kib = pss.unwrap_or(rss);
+        current.insert(key, MemorySample { at: now, rss, pss });
+    }
+    *cache = current;
+}
+
+fn read_pss(root: &Path, row: &ScannedProcess, text: &mut String) -> Option<u64> {
+    let dir = std::fs::File::open(root.join(&row.pid)).ok()?;
+    // The PID may have been reused since the initial scan.
+    read_proc_file_into(&dir, c"stat", text).ok()?;
+    if parse_process_stat(text)?.start_time_ticks != row.stat_line.stat.start_time_ticks {
+        return None;
+    }
+    read_proc_file_into(&dir, c"smaps_rollup", text).ok()?;
+    text.lines().find_map(|line| {
+        line.strip_prefix("Pss:")?
+            .split_whitespace()
+            .next()?
+            .parse()
+            .ok()
+    })
+}
+
 pub(crate) fn collect_processes_in(
     proc_root: &std::path::Path,
     cancellation: &CancelToken,
@@ -67,6 +152,7 @@ pub(crate) fn collect_processes_in(
             scanned.push(process);
         }
     }
+    share_memory(proc_root, &mut scanned, cancellation);
     let uptime_ticks = read_uptime_ticks(proc_root);
     scanned.sort_by(|a, b| {
         lifetime_share(b, uptime_ticks).total_cmp(&lifetime_share(a, uptime_ticks))
