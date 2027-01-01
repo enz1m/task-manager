@@ -21,6 +21,9 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.1.30" date="2027-01-01">
+      <description><p>Menus and controls follow your desktop appearance more closely.</p></description>
+    </release>
     <release version="0.1.29" date="2026-12-30">
       <description><p>Memory readings update without holding up the window.</p></description>
     </release>

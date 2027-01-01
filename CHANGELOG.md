@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.30 — 2027-01-01
+
+- Menus and controls follow your desktop appearance more closely.
+
 ## 0.1.29 — 2026-12-30
 
 - Memory readings update without holding up the window.
