@@ -105,3 +105,7 @@ boundaries. See [contributing](CONTRIBUTING.md).
 
 Licensed under [MIT](LICENSE); retained dependency notices and licenses apply to
 third-party code and assets.
+
+## Community
+
+Questions, ideas or something to show? Join the [enzimOS forum](https://forum.enzim.dev).
